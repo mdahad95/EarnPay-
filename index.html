@@ -1,0 +1,2483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EarnPay - Task Reward App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Premium Bengali Web Font (Hind Siliguri) -->
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Firebase Compat SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .bottom-nav-active {
+            color: #6366f1;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
+
+    <!-- LOADING SCREEN -->
+    <div id="loading-screen" class="fixed inset-0 bg-slate-950 z-50 flex flex-col justify-center items-center">
+        <div class="animate-spin rounded-full h-12 w-12 border-t-4 border-indigo-500 border-solid"></div>
+        <p class="mt-4 text-slate-400 font-medium">Loading EarnPay...</p>
+    </div>
+
+    <!-- AUTHENTICATION VIEW -->
+    <div id="auth-view" class="hidden min-h-screen flex flex-col justify-center items-center px-6 py-12">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-xl">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-indigo-500/10 text-indigo-400 mb-4 border border-indigo-500/20">
+                    <i class="fa-solid fa-wallet text-2xl"></i>
+                </div>
+                <h1 class="text-3xl font-extrabold tracking-tight">EarnPay App</h1>
+                <p class="text-slate-400 mt-2">Sign in to complete tasks and earn rewards</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex bg-slate-950 rounded-xl p-1 mb-6 border border-slate-800">
+                <button id="tab-login" onclick="toggleAuthTab('login')" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-slate-800 text-slate-100">Login</button>
+                <button id="tab-signup" onclick="toggleAuthTab('signup')" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-400">Sign Up</button>
+            </div>
+
+            <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                <div id="username-field" class="hidden">
+                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Full Name</label>
+                    <input id="auth-name" type="text" placeholder="John Doe" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Email Address</label>
+                    <input id="auth-email" type="email" required placeholder="name@domain.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Password</label>
+                    <input id="auth-password" type="password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+                </div>
+                <div id="referral-field" class="hidden">
+                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Referral Code (Optional)</label>
+                    <input id="auth-ref" type="text" placeholder="REF123" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-indigo-500 transition">
+                </div>
+
+                <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold tracking-wide transition shadow-lg shadow-indigo-600/20">Continue</button>
+            </form>
+
+            <div class="relative flex py-5 items-center">
+                <div class="flex-grow border-t border-slate-800"></div>
+                <span class="flex-shrink mx-4 text-slate-500 text-xs uppercase tracking-wider">or</span>
+                <div class="flex-grow border-t border-slate-800"></div>
+            </div>
+
+            <button onclick="handleGoogleSignIn()" class="w-full py-3 px-4 bg-slate-950 hover:bg-slate-900 border border-slate-800 rounded-xl font-semibold flex items-center justify-center gap-3 transition">
+                <img src="https://www.svgrepo.com/show/475656/google-color.svg" class="w-5 h-5" alt="Google">
+                <span>Continue with Google</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN APP STRUCTURE -->
+    <div id="app-view" class="hidden flex-1 flex flex-col justify-between max-w-md mx-auto w-full bg-slate-950 shadow-2xl relative border-x border-slate-900">
+        
+        <!-- TOP APP BAR -->
+        <header class="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-900 px-5 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-bold text-sm text-white" id="user-avatar">
+                    U
+                </div>
+                <div>
+                    <h2 class="text-xs text-slate-400 font-medium">Welcome back,</h2>
+                    <h1 class="text-sm font-bold text-slate-100 truncate max-w-[140px]" id="user-display-name">Guest</h1>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <!-- টগলযোগ্য ইন্টারেক্টিভ ব্যালেন্স বাটন (কয়েন ও টাকার মধ্যে পরিবর্তন হবে) -->
+                <div onclick="toggleBalanceDisplay()" class="cursor-pointer select-none bg-indigo-950/40 border border-indigo-900/50 hover:border-indigo-500/80 rounded-full py-1.5 px-3 flex items-center gap-1.5 transition-all duration-300" id="header-balance-container">
+                    <i class="fa-solid fa-coins text-amber-500 text-xs animate-pulse" id="header-balance-icon"></i>
+                    <span class="text-xs font-black text-amber-400" id="header-balance">0.00 Credits</span>
+                </div>
+                <button onclick="openNotifications();" class="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-indigo-400 transition relative">
+                    <i class="fa-solid fa-bell text-xs"></i>
+                    <span id="notif-badge" class="absolute -top-1 -right-1 bg-red-500 text-[9px] text-white font-bold h-4 w-4 rounded-full flex items-center justify-center hidden">0</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- ANNOUNCEMENTS BAR -->
+        <div id="announcement-banner" class="bg-indigo-600 px-4 py-2 text-xs font-semibold text-center text-white flex items-center justify-between hidden">
+            <span class="truncate flex-1" id="announcement-text">Updates from real-time events.</span>
+            <button onclick="this.parentElement.remove()" class="text-white ml-2"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <!-- SCROLLING HEADLINE BANNER (Premium Bengali Newspaper Style - ধীরগতি, বড় ও নোটিশ) -->
+        <div class="bg-gradient-to-r from-blue-700 to-indigo-700 text-white py-3 px-4 overflow-hidden border-b border-blue-800 flex items-center gap-3 select-none shadow-md" style="font-family: 'Hind Siliguri', sans-serif;">
+            <span class="bg-white text-blue-700 text-[12px] uppercase tracking-wider font-black px-3 py-1 rounded-full flex-shrink-0 animate-pulse shadow-sm">গুরুত্বপূর্ণ নোটিশ</span>
+            <marquee id="marquee-text-display" class="flex-1 font-bold text-sm text-slate-100 whitespace-nowrap" scrollamount="4" behavior="scroll" direction="left">সর্বশেষ আপডেট ও নোটিশ এখানে দেখতে পাবেন।</marquee>
+        </div>
+
+        <!-- MAIN VIEWPORT CONTAINER -->
+        <main class="flex-1 overflow-y-auto px-5 py-4 pb-24 hide-scrollbar">
+            
+            <!-- HOME VIEW -->
+            <section id="home-view" class="space-y-6">
+                <!-- Promo banner -->
+                <div class="relative bg-gradient-to-r from-indigo-600 to-purple-600 rounded-3xl p-6 overflow-hidden shadow-lg shadow-indigo-500/10">
+                    <div class="relative z-10 max-w-[65%]">
+                        <span class="bg-white/20 text-[10px] font-bold uppercase py-1 px-2.5 rounded-full text-white tracking-widest">Promotion</span>
+                        <h2 class="text-lg font-black mt-2 leading-snug text-white">Earn Unlimited Cash Hourly</h2>
+                        <p class="text-[11px] text-indigo-100 mt-1">Complete quick sequential visual tasks to claim instant coins.</p>
+                    </div>
+                    <i class="fa-solid fa-sack-dollar text-8xl text-indigo-400/20 absolute -right-4 -bottom-4 rotate-12"></i>
+                </div>
+
+                <!-- Live stats counter grid -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-slate-900 border border-slate-900 p-4 rounded-2xl flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                            <i class="fa-solid fa-calendar-day"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Today's Profit</p>
+                            <h3 class="text-sm font-extrabold text-slate-100 mt-0.5" id="home-today-earnings">0.00</h3>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-900 p-4 rounded-2xl flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Invited Users</p>
+                            <h3 class="text-sm font-extrabold text-slate-100 mt-0.5" id="home-referral-count">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Feature Grid Section -->
+                <div class="space-y-4">
+                    <h3 class="text-xs uppercase font-extrabold text-slate-400 tracking-wider mb-1">Premium High Earning</h3>
+                    <!-- Ad Impression Quick Entry Card -->
+                    <div onclick="showView('impressions-view')" class="bg-gradient-to-r from-blue-600/30 to-indigo-600/30 border border-indigo-500/20 p-5 rounded-3xl flex justify-between items-center cursor-pointer hover:border-indigo-500/40 transition shadow-lg relative overflow-hidden group select-none">
+                        <div class="space-y-1 z-10">
+                            <span class="bg-indigo-500 text-white text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider animate-pulse">🔥 High eCPM</span>
+                            <h4 class="text-base font-black text-slate-100">Ad Impression Tasks</h4>
+                            <p class="text-xs text-slate-400">Watch high quality automated ads and make unlimited coins.</p>
+                        </div>
+                        <i class="fa-solid fa-rectangle-ad text-6xl text-indigo-500/10 absolute -right-2 -bottom-2 rotate-12 transition-transform group-hover:scale-110 duration-300"></i>
+                    </div>
+
+                    <!-- নতুন: CPM Ads Session Card -->
+                    <div onclick="showView('cpm-view')" class="bg-gradient-to-r from-emerald-600/30 to-teal-600/30 border border-emerald-500/20 p-5 rounded-3xl flex justify-between items-center cursor-pointer hover:border-emerald-500/40 transition shadow-lg relative overflow-hidden group select-none">
+                        <div class="space-y-1 z-10">
+                            <span class="bg-emerald-500 text-white text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider animate-pulse">💰 CPM Sessions</span>
+                            <h4 class="text-base font-black text-slate-100">High CPM Ad Sessions</h4>
+                            <p class="text-xs text-slate-400">Complete timed ad sessions and earn big rewards instantly.</p>
+                        </div>
+                        <i class="fa-solid fa-chart-line text-6xl text-emerald-500/10 absolute -right-2 -bottom-2 rotate-12 transition-transform group-hover:scale-110 duration-300"></i>
+                    </div>
+
+                    <!-- নতুন: User Ad Exchange Card -->
+                    <div onclick="showView('exchange-view')" class="bg-gradient-to-r from-amber-600/30 to-orange-600/30 border border-amber-500/20 p-5 rounded-3xl flex justify-between items-center cursor-pointer hover:border-amber-500/40 transition shadow-lg relative overflow-hidden group select-none">
+                        <div class="space-y-1 z-10">
+                            <span class="bg-amber-500 text-white text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider animate-pulse">🔄 Ad Exchange</span>
+                            <h4 class="text-base font-black text-slate-100">User Ad Exchange</h4>
+                            <p class="text-xs text-slate-400">Submit your ads & watch others — earn coins from every view.</p>
+                        </div>
+                        <i class="fa-solid fa-arrows-rotate text-6xl text-amber-500/10 absolute -right-2 -bottom-2 rotate-12 transition-transform group-hover:scale-110 duration-300"></i>
+                    </div>
+
+                    <h3 class="text-xs uppercase font-extrabold text-slate-400 tracking-wider pt-2 mb-1">Quick Navigation</h3>
+                    <!-- এক লাইনে ৪টি ফিচার দেখানোর জন্য grid-cols-4 সেট করা হয়েছে -->
+                    <div id="features-grid" class="grid grid-cols-4 gap-2">
+                        <!-- Feature Cards populated dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TASKS VIEW -->
+            <section id="tasks-view" class="hidden space-y-4">
+                <div class="mb-4">
+                    <h1 class="text-xl font-black">YouTube Boost System</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">প্রতিটি ভিডিও সম্পূর্ণ দেখে রিওয়ার্ড অর্জন করুন।</p>
+                </div>
+                <div id="tasks-list" class="space-y-3">
+                    <!-- Dynamic tasks list loading -->
+                </div>
+            </section>
+
+            <!-- ========== নতুন: CPM ADS SESSION VIEW ========== -->
+            <section id="cpm-view" class="hidden space-y-4">
+                <div class="mb-4 flex items-center gap-3">
+                    <button onclick="showView('home-view')" class="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400"><i class="fa-solid fa-arrow-left text-xs"></i></button>
+                    <div>
+                        <h1 class="text-xl font-black">CPM Ad Sessions</h1>
+                        <p class="text-xs text-slate-400 mt-0.5">Watch all ads in a session — claim your full reward at the end.</p>
+                    </div>
+                </div>
+                <div id="cpm-notice-bar" class="hidden bg-gradient-to-r from-indigo-600/20 to-purple-600/20 border border-indigo-500/30 rounded-2xl p-3 flex items-start gap-2">
+                    <i class="fa-solid fa-bell text-indigo-400 text-xs mt-0.5 flex-shrink-0"></i>
+                    <div>
+                        <p class="text-xs font-bold text-indigo-300" id="cpm-notice-title"></p>
+                        <p class="text-[11px] text-slate-400 mt-0.5" id="cpm-notice-msg"></p>
+                        <p class="text-[10px] text-slate-500 mt-0.5" id="cpm-notice-date"></p>
+                    </div>
+                </div>
+                <div id="cpm-sessions-list" class="space-y-3">
+                    <div class="flex justify-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-t-2 border-emerald-500"></div></div>
+                </div>
+            </section>
+
+            <!-- ========== USER AD EXCHANGE VIEW ========== -->
+            <section id="exchange-view" class="hidden space-y-4">
+                <div class="mb-4 flex items-center gap-3">
+                    <button onclick="showView('home-view')" class="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400"><i class="fa-solid fa-arrow-left text-xs"></i></button>
+                    <div>
+                        <h1 class="text-xl font-black">User Ad Exchange</h1>
+                        <p class="text-xs text-slate-400 mt-0.5">আপনার নিজের বিজ্ঞাপন সাবমিট করুন। অন্য ইউজাররা আপনার অ্যাড দেখবে।</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-2xl text-center">
+                        <p class="text-[9px] text-slate-500 uppercase font-bold">My Ads</p>
+                        <h3 class="text-lg font-black text-amber-400" id="ex-my-ad-count">0/3</h3>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-2xl text-center">
+                        <p class="text-[9px] text-slate-500 uppercase font-bold">Total Views</p>
+                        <h3 class="text-lg font-black text-emerald-400" id="ex-total-views">0</h3>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-2xl text-center">
+                        <p class="text-[9px] text-slate-500 uppercase font-bold">Completed</p>
+                        <h3 class="text-lg font-black text-indigo-400" id="ex-total-completed">0</h3>
+                    </div>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3" id="ex-submit-section">
+                    <h3 class="text-sm font-extrabold text-slate-100">Submit Your Ad Campaign</h3>
+                    <p class="text-[11px] text-slate-400">অ্যাকাউন্টে সর্বোচ্চ ৩টি অ্যাড সক্রিয় রাখতে পারবেন। লাইভ হওয়ার আগে অ্যাডমিন অনুমতি প্রয়োজন।</p>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Ad Title</label>
+                            <input id="ex-ad-title" type="text" placeholder="আপনার বিজ্ঞাপনের শিরোনাম দিন" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-500 transition text-slate-100">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Ad Target Link URL</label>
+                            <input id="ex-ad-url" type="url" placeholder="https://your-ad-link.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-500 transition text-slate-100">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Target Views Needed</label>
+                            <input id="ex-ad-views" type="number" oninput="calculateCampaignCost()" placeholder="কতজন ভিউয়ার প্রয়োজন? (মিনিমাম ভিউ অ্যাডমিন নির্ধারিত)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-500 transition text-slate-100">
+                        </div>
+
+                        <!-- লাইভ কস্ট এস্টিমেটর বক্স -->
+                        <div id="campaign-cost-box" class="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-xs space-y-2 text-slate-300 hidden">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Per View Cost:</span>
+                                <span id="cost-per-view" class="font-bold text-indigo-400">0.00 Credits</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Admin Commission:</span>
+                                <span id="cost-commission" class="font-bold text-amber-400">0.00 Credits</span>
+                            </div>
+                            <div class="flex justify-between border-t border-slate-800 pt-2">
+                                <span class="text-slate-200 font-bold">Total Credit Cost:</span>
+                                <span id="cost-total" class="font-bold text-emerald-400">0.00 Credits</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Your Current Balance:</span>
+                                <span id="cost-balance" class="font-bold text-slate-100">0.00 Credits</span>
+                            </div>
+                        </div>
+
+                        <button onclick="submitUserAd()" class="w-full py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-sm font-bold transition">Submit for Approval</button>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-xs uppercase font-extrabold text-slate-400 tracking-wider mb-3">My Submitted Ads Status</h3>
+                    <div id="my-ads-list" class="space-y-2">
+                        <div class="text-center py-4 text-slate-500 text-xs">Loading...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- AD IMPRESSIONS VIEW (অ্যাড ইম্প্রেশন লিস্ট ভিউ) -->
+            <section id="impressions-view" class="hidden space-y-4 animate-fade-in">
+                <div class="mb-4 flex items-center gap-3">
+                    <button onclick="showView('home-view')" class="w-8 h-8 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400"><i class="fa-solid fa-arrow-left text-xs"></i></button>
+                    <div>
+                        <h1 class="text-xl font-black">Ad Impression Tasks</h1>
+                        <p class="text-xs text-slate-400 mt-0.5">Watch high quality automated ads and earn cash.</p>
+                    </div>
+                </div>
+                <div id="impressions-list" class="space-y-3">
+                    <!-- Dynamic impressions list loading -->
+                </div>
+            </section>
+
+            <!-- WALLET VIEW -->
+            <section id="wallet-view" class="hidden space-y-6">
+                <!-- টাকা এবং ক্রেডিট সমন্বিত ইন্টারেক্টিভ টগলযোগ্য ব্যালেন্স কার্ড -->
+                <div onclick="toggleBalanceDisplay()" class="cursor-pointer bg-slate-900 border border-slate-900 hover:border-indigo-500/50 rounded-3xl p-6 text-center space-y-2 transition-all duration-300 select-none">
+                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider" id="wallet-balance-title">Total Balance (Credits)</p>
+                    <div class="flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-coins text-amber-500 text-3xl" id="wallet-balance-icon"></i>
+                        <h1 class="text-4xl font-black text-amber-400" id="wallet-balance-value">0.00 Credits</h1>
+                    </div>
+                    <p class="text-[10px] text-slate-500 font-medium">Click card to switch between Credits & Taka (৳)</p>
+                    <p class="text-xs text-emerald-400 bg-emerald-500/10 inline-block px-3 py-1 rounded-full font-semibold">Ready to cash out</p>
+                </div>
+
+                <!-- Withdraw request form -->
+                <div class="bg-slate-900 border border-slate-900 rounded-3xl p-6 space-y-4">
+                    <h3 class="text-sm font-extrabold text-slate-100">Request Withdrawal</h3>
+                    <form id="withdraw-form" onsubmit="handleWithdrawSubmit(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Payment Method</label>
+                            <select id="withdraw-method" required onchange="updateWithdrawPlaceholder()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 transition">
+                                <option value="bKash">bKash</option>
+                                <option value="Nagad">Nagad</option>
+                                <option value="Rocket">Rocket</option>
+                                <option value="Binance">Binance (Pay ID)</option>
+                                <option value="WebMoney">WebMoney (WMT Purse)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Target Account Number</label>
+                            <input id="withdraw-number" type="tel" required placeholder="017xxxxxxxx" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Withdrawal Amount</label>
+                            <input id="withdraw-amount" type="number" required min="1" oninput="calculateWithdrawFee()" placeholder="Enter amount..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 transition">
+                        </div>
+                        <!-- ডাইনামিক ফী এবং মিনিমাম লিমিট শো করার বক্স (সম্পূর্ণ টাকায় দেখাবে) -->
+                        <div class="bg-slate-950 border border-slate-800/80 rounded-2xl p-4 text-xs space-y-2 text-slate-300">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Minimum Limit:</span>
+                                <span id="withdraw-min-limit-text" class="font-bold text-indigo-400">Loading...</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Admin Charge Fee:</span>
+                                <span id="withdraw-charge-text" class="font-bold text-red-400">0.00 (0%)</span>
+                            </div>
+                            <div class="flex justify-between border-t border-slate-800/80 pt-2 font-semibold">
+                                <span class="text-slate-200">You Will Receive (Net):</span>
+                                <span id="withdraw-net-text" class="font-bold text-emerald-400">0.00</span>
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-sm tracking-wide transition">Submit Request</button>
+                    </form>
+                </div>
+
+                <!-- Withdrawal history table -->
+                <div>
+                    <h3 class="text-xs uppercase font-extrabold text-slate-400 tracking-wider mb-3">Withdrawal Log</h3>
+                    <div id="withdraw-history" class="space-y-2">
+                        <!-- Dynamic history logs populate here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- REFERRAL VIEW -->
+            <section id="refer-view" class="hidden space-y-6">
+                <div class="text-center space-y-3 py-4">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                        <i class="fa-solid fa-users text-2xl"></i>
+                    </div>
+                    <h1 class="text-xl font-black">Invite Friends</h1>
+                    <p class="text-xs text-slate-400 max-w-[280px] mx-auto leading-relaxed">Earn 10% bonus matching rewards for each user completing their task sequences.</p>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-900 p-5 text-center space-y-3">
+                    <span class="text-xs uppercase tracking-wider font-extrabold text-slate-400">Your Referral Code</span>
+                    <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-4 py-3">
+                        <span id="referral-code-display" class="font-mono font-bold text-indigo-400 text-lg">------</span>
+                        <button onclick="copyReferralCode()" class="text-indigo-400 hover:text-indigo-300 font-bold text-xs flex items-center gap-1.5 uppercase tracking-wide">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-xs uppercase font-extrabold text-slate-400 tracking-wider mb-3">Invited Referrals</h3>
+                    <div id="referrals-list" class="bg-slate-900 border border-slate-900 rounded-2xl divide-y divide-slate-800/50">
+                        <!-- Dynamic invitees load here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- STATISTICS VIEW (নতুন যোগ করা হয়েছে) -->
+            <section id="stats-view" class="hidden space-y-5 animate-fade-in">
+                <div class="mb-2">
+                    <h1 class="text-xl font-black">My Statistics</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">আপনার সম্পূর্ণ পারফরম্যান্স ওভারভিউ।</p>
+                </div>
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex items-center gap-2 text-indigo-400"><i class="fa-solid fa-eye text-xs"></i><span class="text-[10px] uppercase font-black text-slate-400 tracking-wider">Total Views</span></div>
+                        <h3 class="text-xl font-black" id="stat-total-views">0</h3>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex items-center gap-2 text-emerald-400"><i class="fa-solid fa-chart-bar text-xs"></i><span class="text-[10px] uppercase font-black text-slate-400 tracking-wider">Impressions</span></div>
+                        <h3 class="text-xl font-black" id="stat-total-impressions">0</h3>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex items-center gap-2 text-amber-400"><i class="fa-solid fa-circle-check text-xs"></i><span class="text-[10px] uppercase font-black text-slate-400 tracking-wider">Completed</span></div>
+                        <h3 class="text-xl font-black" id="stat-completed">0</h3>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-1">
+                        <div class="flex items-center gap-2 text-purple-400"><i class="fa-solid fa-coins text-xs"></i><span class="text-[10px] uppercase font-black text-slate-400 tracking-wider">Earned Total</span></div>
+                        <h3 class="text-xl font-black" id="stat-earned-total">0.00</h3>
+                    </div>
+                </div>
+                <!-- My Ad Campaigns -->
+                <div>
+                    <h3 class="text-xs uppercase font-extrabold text-slate-400 tracking-wider mb-3">My Ad Campaigns</h3>
+                    <div id="my-campaigns-list" class="space-y-2">
+                        <p class="text-xs text-slate-500 text-center py-4">লোড হচ্ছে...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- APP FEE PAYMENT VIEW (নতুন যোগ করা হয়েছে) -->
+            <section id="appfee-view" class="hidden space-y-5 animate-fade-in">
+                <div class="mb-2">
+                    <h1 class="text-xl font-black">App Fee Payment</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">কাজ শুরু করতে App Fee পরিশোধ করুন।</p>
+                </div>
+
+                <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex gap-3">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5"></i>
+                    <p class="text-xs text-amber-300 leading-relaxed">Admin কর্তৃক App Fee চালু করা হয়েছে। নিচের নির্দেশনা অনুযায়ী Payment করুন এবং তথ্য জমা দিন।</p>
+                </div>
+
+                <!-- Payment Info -->
+                <div id="appfee-payment-info" class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-3">
+                    <p class="text-xs text-slate-500 text-center">Payment তথ্য লোড হচ্ছে...</p>
+                </div>
+
+                <!-- Submission Form -->
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4">
+                    <h3 class="text-sm font-extrabold">Payment Information Submit</h3>
+                    <form id="appfee-form" onsubmit="handleAppFeeSubmit(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Payment Method</label>
+                            <select id="fee-method" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500">
+                                <option value="bKash">bKash</option>
+                                <option value="Nagad">Nagad</option>
+                                <option value="Rocket">Rocket</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Sender Number</label>
+                            <input id="fee-sender" type="tel" required placeholder="017xxxxxxxx" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Transaction ID</label>
+                            <input id="fee-txid" type="text" required placeholder="TXN123456789" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500">
+                        </div>
+                        
+                        <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 rounded-xl font-bold text-sm transition text-white">Submit Payment Proof</button>
+                    </form>
+                </div>
+
+                <!-- Status Card -->
+                <div id="appfee-status-card" class="hidden bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 text-center">
+                    <i class="fa-solid fa-clock text-emerald-400 text-2xl mb-2"></i>
+                    <h4 class="text-sm font-bold text-emerald-400">পেমেন্ট যাচাই চলছে</h4>
+                    <p class="text-xs text-slate-400 mt-1">Admin অনুমোদন করলে আপনি সকল সুবিধা উপভোগ করতে পারবেন।</p>
+                </div>
+            </section>
+
+            <!-- PROFILE VIEW -->
+            <section id="profile-view" class="hidden space-y-6">
+                <div class="bg-slate-900 border border-slate-900 rounded-3xl p-6 text-center space-y-3">
+                    <div class="w-20 h-20 rounded-full bg-indigo-500/10 text-indigo-400 mx-auto flex items-center justify-center font-extrabold text-3xl border border-indigo-500/20" id="profile-avatar">
+                        U
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-bold" id="profile-name">Full Name</h2>
+                        <p class="text-xs text-slate-400 mt-0.5" id="profile-email">email@domain.com</p>
+                    </div>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                        <i class="fa-solid fa-slate"></i> Active Profile
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <button onclick="showView('wallet-view')" class="w-full flex justify-between items-center bg-slate-900 border border-slate-900 rounded-2xl p-4 text-slate-300 hover:text-white transition">
+                        <span class="text-sm font-semibold flex items-center gap-3"><i class="fa-solid fa-wallet text-slate-400"></i> My Wallet Balance</span>
+                        <i class="fa-solid fa-angle-right text-xs"></i>
+                    </button>
+                    <button onclick="showView('refer-view')" class="w-full flex justify-between items-center bg-slate-900 border border-slate-900 rounded-2xl p-4 text-slate-300 hover:text-white transition">
+                        <span class="text-sm font-semibold flex items-center gap-3"><i class="fa-solid fa-share-nodes text-slate-400"></i> Invitation Program</span>
+                        <i class="fa-solid fa-angle-right text-xs"></i>
+                    </button>
+                    <button onclick="handleSignOut()" class="w-full flex justify-between items-center bg-red-950/20 border border-red-900/30 rounded-2xl p-4 text-red-400 hover:text-red-300 transition">
+                        <span class="text-sm font-semibold flex items-center gap-3"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+
+        <!-- APP BOTTOM NAVIGATION BAR -->
+        <nav class="absolute bottom-0 inset-x-0 bg-slate-950/90 backdrop-blur-md border-t border-slate-900 px-1 py-2 flex justify-around items-center z-30">
+            <button onclick="showView('home-view')" id="nav-home-view" class="flex flex-col items-center gap-1 text-slate-400 transition bottom-nav-active py-1 px-2">
+                <i class="fa-solid fa-home text-lg"></i>
+                <span class="text-[9px] font-bold">Home</span>
+            </button>
+            <button onclick="showView('tasks-view')" id="nav-tasks-view" class="flex flex-col items-center gap-1 text-slate-400 transition py-1 px-2">
+                <i class="fa-brands fa-youtube text-lg"></i>
+                <span class="text-[9px] font-bold">Watch</span>
+            </button>
+            <button onclick="showView('wallet-view')" id="nav-wallet-view" class="flex flex-col items-center gap-1 text-slate-400 transition py-1 px-2">
+                <i class="fa-solid fa-wallet text-lg"></i>
+                <span class="text-[9px] font-bold">Wallet</span>
+            </button>
+            <button onclick="showView('stats-view')" id="nav-stats-view" class="flex flex-col items-center gap-1 text-slate-400 transition py-1 px-2">
+                <i class="fa-solid fa-chart-line text-lg"></i>
+                <span class="text-[9px] font-bold">Stats</span>
+            </button>
+            <button onclick="showView('refer-view')" id="nav-refer-view" class="flex flex-col items-center gap-1 text-slate-400 transition py-1 px-2">
+                <i class="fa-solid fa-user-plus text-lg"></i>
+                <span class="text-[9px] font-bold">Refer</span>
+            </button>
+            <button onclick="showView('profile-view')" id="nav-profile-view" class="flex flex-col items-center gap-1 text-slate-400 transition py-1 px-2">
+                <i class="fa-solid fa-user text-lg"></i>
+                <span class="text-[9px] font-bold">Profile</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- FULLSCREEN TASK PLAYER CONTAINER -->
+    <div id="task-player" class="hidden fixed inset-0 bg-slate-950 z-50 flex flex-col justify-between">
+        <!-- PLAYER HEADER -->
+        <header class="bg-slate-900 border-b border-slate-800 px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <button onclick="warnTaskExit()" class="w-8 h-8 rounded-full bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div>
+                    <h3 class="text-[10px] text-indigo-400 uppercase font-black tracking-wider" id="player-task-step">Link 1/3</h3>
+                    <h1 class="text-sm font-black text-white truncate max-w-[200px]" id="player-task-title">Sample Task</h1>
+                </div>
+            </div>
+            <div class="bg-indigo-950 border border-indigo-900 rounded-xl py-1 px-3 text-xs font-extrabold text-indigo-400" id="player-time-left">
+                00s
+            </div>
+        </header>
+
+        <!-- PROGRESS BAR -->
+        <div class="w-full bg-slate-900 h-1">
+            <div id="player-progress-bar" class="bg-indigo-500 h-full w-0 transition-all duration-300"></div>
+        </div>
+
+        <!-- PLAYER CONTENT / ACTION PORT (Dynamic YouTube & Link Engine) -->
+        <div class="flex-1 flex flex-col items-center justify-center p-4 text-center space-y-6">
+            
+            <!-- YouTube Player Container (With Anti-Seek Touch Shield) -->
+            <div id="yt-player-wrapper" class="hidden w-full max-w-sm aspect-video rounded-2xl overflow-hidden border border-slate-800 bg-black shadow-lg relative">
+                <div id="yt-player"></div>
+                <!-- Transparent shield blocking all touch/seek attempts -->
+                <div id="yt-shield" class="absolute inset-0 z-20 bg-transparent"></div>
+            </div>
+
+            <!-- Standard external link container -->
+            <div id="standard-link-wrapper" class="flex flex-col items-center justify-center space-y-6">
+                <div class="w-20 h-20 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-3xl border border-indigo-500/20 animate-bounce">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold">Follow Instructions Precisely</h2>
+                    <p class="text-xs text-slate-400 mt-2 max-w-xs mx-auto">Open the external link. Return and remain on this interface. The countdown timer resumes upon clicking the target link.</p>
+                </div>
+            </div>
+            
+            <!-- Universal Play/Redirect Action Button -->
+            <button id="player-action-button" onclick="handleLinkInteraction()" class="w-full max-w-xs py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold flex items-center justify-center gap-3 transition shadow-lg shadow-indigo-600/20">
+                <span id="player-action-text">Start Redirect</span>
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
+        </div>
+
+        <!-- FOOTER BAR -->
+        <footer class="bg-slate-900/50 border-t border-slate-800/50 p-4 text-center text-[10px] text-slate-500 font-medium">
+            Exiting the application or closing your browser window cancels potential reward coins.
+        </footer>
+    </div>
+
+    <!-- FULLSCREEN AD IMPRESSION PLAYER (হাই ইম্প্রেশন এন্টি-হাইজ্যাক প্লেয়ার) -->
+    <div id="impression-player" class="hidden fixed inset-0 bg-slate-950 z-50 flex flex-col justify-between select-none">
+        <!-- Header -->
+        <header class="bg-slate-900 border-b border-slate-800 px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <button onclick="warnImpressionExit()" class="w-8 h-8 rounded-full bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div>
+                    <h3 class="text-[10px] text-emerald-400 uppercase font-black tracking-wider" id="player-imp-step">Ad Step 1/3</h3>
+                    <h1 class="text-sm font-black text-white truncate max-w-[200px]" id="player-imp-title">Impression Loading...</h1>
+                </div>
+            </div>
+            <div class="bg-emerald-950 border border-emerald-900 rounded-xl py-1 px-3 text-xs font-extrabold text-emerald-400" id="player-imp-time">
+                00s
+            </div>
+        </header>
+
+        <!-- Progress Bar -->
+        <div class="w-full bg-slate-900 h-1">
+            <div id="player-imp-progress" class="bg-emerald-500 h-full w-0 transition-all duration-300"></div>
+        </div>
+
+        <!-- High-eCPM Sandbox Container (ভিডিও প্লেয়ার মকআপ) -->
+        <div class="flex-1 flex flex-col items-center justify-center bg-black relative overflow-hidden p-2">
+            <!-- মকআপ ভিডিও প্লেয়ার ফ্রেম -->
+            <div class="w-full h-full rounded-2xl overflow-hidden border border-slate-900 bg-slate-950 shadow-2xl relative">
+                <!-- Sandbox Ad Iframe (সিকিউর স্ক্রিপ্ট রান হবে, রিডাইরেক্ট হবে না) -->
+                <iframe id="imp-iframe" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer" class="w-full h-full border-0 hidden"></iframe>
+                
+                <!-- লোডিং বাফার সাইন -->
+                <div id="imp-loader" class="absolute inset-0 flex flex-col items-center justify-center space-y-4 bg-slate-950 z-10">
+                    <div class="animate-spin rounded-full h-10 w-10 border-t-2 border-emerald-500"></div>
+                    <p class="text-xs text-slate-500">Connecting High Quality Ad Network...</p>
+                </div>
+
+                <!-- ইন-অ্যাপ ক্লিক জেনারেটর কাঁচের দেয়াল -->
+                <div id="imp-shield" class="absolute inset-0 z-20 bg-transparent cursor-pointer"></div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="bg-slate-900 border-t border-slate-800 p-4 text-center text-[10px] text-slate-500 font-medium">
+            বিজ্ঞাপনটি লোড হওয়া মাত্র টাইমার স্বয়ংক্রিয়ভাবে শুরু হবে।
+        </footer>
+    </div>
+
+    <!-- NOTIFICATION MODAL (নোটিফিকেশন বোর্ড) -->
+    <div id="notif-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-end sm:items-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-6 space-y-4 shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold flex items-center gap-2 text-slate-100" style="font-family: 'Hind Siliguri', sans-serif;">
+                    <i class="fa-solid fa-bell text-indigo-400 animate-bounce"></i> নোটিফিকেশন বোর্ড
+                </h3>
+                <button onclick="toggleNotifModal(false)" class="p-1.5 rounded-full bg-slate-950 border border-slate-800 text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+            
+            <div id="notif-modal-list" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                <!-- নোটিফিকেশনের নোটিশগুলো এখানে লোড হবে -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CLIENT ENGINE CODE -->
+    <script>
+        // ============================================
+        // ১. নিজের FIREBASE কনফিগারেশন
+        // ============================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBjy3ehS0gz2DT8XJdDfcFhKnQeD0VYlMQ",
+            authDomain: "earning-6d272.firebaseapp.com",
+            projectId: "earning-6d272",
+            storageBucket: "earning-6d272.firebasestorage.app",
+            messagingSenderId: "1051396296066",
+            appId: "1:1051396296066:web:52dfaa36e6af2ff8b1539b",
+            measurementId: "G-YKJ7C33EBW"
+        };
+
+        let auth, db;
+        let isFirebaseConfigured = false;
+
+        // ফায়ারবেস সুরক্ষিত উপায়ে লোড ও ইনিশিয়ালাইজেশন
+        if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY") {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                auth = firebase.auth();
+                db = firebase.firestore();
+                isFirebaseConfigured = true;
+            } catch (error) {
+                console.error("Firebase Initialization Failed:", error);
+            }
+        }
+
+        // লোড ইউটিউব অফিশিয়াল API ফ্রেমওয়ার্ক [1]
+        const tag = document.createElement('script');
+        tag.src = "https://www.youtube.com/iframe_api";
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+        let ytPlayer = null;
+        let timerPaused = false;
+        let coinRate = 1.00; // ১ কয়েন = কত টাকা (অ্যাডমিন কন্ট্রোল্ড)
+        let balanceDisplayMode = 'coins'; // ডিফল্ট ব্যালেন্স ডিসপ্লে মোড হলো 'Credits/Coins'
+
+        // গ্লোবাল লিমিট অবজেক্ট এবং চার্জ পার্সেন্টেজ ভেরিয়েবল
+        let withdrawalLimits = {
+            bKash: 10,
+            Nagad: 10,
+            Rocket: 10,
+            Binance: 5,
+            WebMoney: 5
+        };
+        let withdrawChargePercent = 0; 
+
+        // ইউটিউব লিংক ডিটেক্টর
+        function getYoutubeId(url) {
+            const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|\/shorts\/)([^#\&\?]*).*/;
+            const match = url.match(regExp);
+            return (match && match[2].length === 11) ? match[2] : null;
+        }
+
+        // পেমেন্ট মেথড পরিবর্তনের সাথে প্লেসহোল্ডার এবং নির্দিষ্ট লিমিট ডিসপ্লে করা (BDT ৳ ফর্মেট)
+        function updateWithdrawPlaceholder() {
+            const method = document.getElementById('withdraw-method').value;
+            const input = document.getElementById('withdraw-number');
+            const amountInput = document.getElementById('withdraw-amount');
+            
+            if (method === 'Binance') {
+                input.placeholder = "Binance Pay ID";
+            } else if (method === 'WebMoney') {
+                input.placeholder = "T123456789012 (WMT Purse ID)";
+            } else {
+                input.placeholder = "017xxxxxxxx";
+            }
+
+            const limit = withdrawalLimits[method] || 10;
+            amountInput.min = limit;
+            
+            const unit = (method === 'Binance' || method === 'WebMoney') ? '$ (USD)' : '৳ (BDT)';
+            document.getElementById('withdraw-min-limit-text').innerText = `${limit} ${unit}`;
+
+            calculateWithdrawFee();
+        }
+
+        // লাইভ ফী বা চার্জ হিসাব করা (টাকায় প্রদর্শন)
+        function calculateWithdrawFee() {
+            const amount = parseFloat(document.getElementById('withdraw-amount').value) || 0;
+            const method = document.getElementById('withdraw-method').value;
+            const unit = (method === 'Binance' || method === 'WebMoney') ? '$ (USD)' : '৳ (BDT)';
+
+            const fee = (amount * withdrawChargePercent) / 100;
+            const netAmount = amount - fee;
+
+            document.getElementById('withdraw-charge-text').innerText = `${fee.toFixed(2)} ${unit} (${withdrawChargePercent}%)`;
+            document.getElementById('withdraw-net-text').innerText = `${netAmount >= 0 ? netAmount.toFixed(2) : '0.00'} ${unit}`;
+        }
+
+        // ফায়ারবেস থেকে ৫টি আলাদা লিমিট, অ্যাডমিন চার্জ, কয়েন রেট এবং হেডলাইন নোটিশ নোটিফিকেশন লোড
+        async function loadWithdrawSettings() {
+            if (!isFirebaseConfigured) return;
+            try {
+                const doc = await db.collection('settings').doc('withdrawal').get();
+                if (doc.exists) {
+                    const data = doc.data();
+                    withdrawChargePercent = parseFloat(data.chargePercent) || 0;
+                    coinRate = parseFloat(data.coinRate) || 1.00;
+                    
+                    // হেডলাইন ব্যানার সচল রাখতে সম্পূর্ণ ট্যাগ রি-ক্রিয়েট করা
+                    if (data.marqueeText) {
+                        const mq = document.getElementById('marquee-text-display');
+                        if (mq) {
+                            mq.outerHTML = `<marquee id="marquee-text-display" class="flex-1 font-bold text-sm text-slate-100 whitespace-nowrap" scrollamount="4" behavior="scroll" direction="left">${data.marqueeText}</marquee>`;
+                        }
+                    }
+
+                    withdrawalLimits = {
+                        bKash: parseFloat(data.limit_bKash) || 10,
+                        Nagad: parseFloat(data.limit_Nagad) || 10,
+                        Rocket: parseFloat(data.limit_Rocket) || 10,
+                        Binance: parseFloat(data.limit_Binance) || 5,
+                        WebMoney: parseFloat(data.limit_WebMoney) || 5
+                    };
+                }
+            } catch (e) {
+                console.error("Error loading withdrawal settings: ", e);
+            }
+            updateWithdrawPlaceholder();
+            updateUserUIData(); // রেট লোড হওয়ার পর কয়েন কনভার্ট ব্যালেন্স আপডেট
+        }
+
+        let currentUserData = null;
+        let activeTask = null;
+        let activeStep = 0;
+        let stepCountdownTimer = null;
+        let stepDurationLeft = 0;
+        let isStepLinkOpened = false;
+        let activeView = 'home-view';
+
+        // ডকুমেন্ট রেডি হলে রান হবে
+        window.addEventListener('DOMContentLoaded', () => {
+            if (!isFirebaseConfigured) {
+                document.getElementById('loading-screen').classList.add('hidden');
+                showFirebaseConfigWarning();
+                return;
+            }
+
+            auth.onAuthStateChanged((user) => {
+                document.getElementById('loading-screen').classList.add('hidden');
+                if (user) {
+                    document.getElementById('auth-view').classList.add('hidden');
+                    document.getElementById('app-view').classList.remove('hidden');
+                    syncUserData(user);
+                    loadFeatures();
+                    initNotifications();
+                    loadWithdrawSettings();
+                } else {
+                    document.getElementById('app-view').classList.add('hidden');
+                    document.getElementById('auth-view').classList.remove('hidden');
+                }
+            });
+        });
+
+        // কনফিগারেশন না থাকলে স্ক্রিনে এই মেসেজটি আসবে (হোয়াইট স্ক্রিন বা ক্র্যাশ প্রতিরোধে)
+        function showFirebaseConfigWarning() {
+            const warningDiv = document.createElement('div');
+            warningDiv.className = "fixed inset-0 bg-slate-950 z-50 flex flex-col justify-center items-center px-6 text-center";
+            warningDiv.innerHTML = `
+                <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-xl space-y-6">
+                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                        <i class="fa-solid fa-triangle-exclamation text-2xl animate-pulse"></i>
+                    </div>
+                    <h1 class="text-xl font-black text-slate-100">Firebase Config Required</h1>
+                    <p class="text-slate-400 text-xs leading-relaxed">
+                        আপনার <b>Firebase Credentials</b> এখনো কোডে যুক্ত করা হয়নি। অ্যাপ সচল করতে এই HTML ফাইলটির <code>firebaseConfig</code> অবজেক্টে সঠিক তথ্য ইনপুট করুন।
+                    </p>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-left font-mono text-[10px] text-slate-400 space-y-1">
+                        <div>apiKey: "YOUR_API_KEY"</div>
+                        <div>authDomain: "YOUR_AUTH_DOMAIN"</div>
+                        <div>projectId: "YOUR_PROJECT_ID"</div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(warningDiv);
+        }
+
+        // View management helper
+        function showView(viewId) {
+            const views = ['home-view', 'tasks-view', 'wallet-view', 'refer-view', 'profile-view', 'impressions-view', 'cpm-view', 'exchange-view', 'stats-view', 'appfee-view'];
+            views.forEach(v => {
+                const el = document.getElementById(v);
+                if (el) el.classList.add('hidden');
+                const navEl = document.getElementById('nav-' + v);
+                if (navEl) navEl.classList.remove('bottom-nav-active');
+            });
+            
+            const activeEl = document.getElementById(viewId);
+            if (activeEl) activeEl.classList.remove('hidden');
+            const activeNavEl = document.getElementById('nav-' + viewId);
+            if (activeNavEl) activeNavEl.classList.add('bottom-nav-active');
+            activeView = viewId;
+
+            if (viewId === 'tasks-view') loadTasks();
+            if (viewId === 'wallet-view') loadWalletLogs();
+            if (viewId === 'refer-view') loadReferrals();
+            if (viewId === 'impressions-view') loadImpressions();
+            if (viewId === 'cpm-view') loadCpmSessions();
+            if (viewId === 'exchange-view') loadExchangeView();
+            if (viewId === 'stats-view') loadUserStats();
+            if (viewId === 'appfee-view') loadAppFeeInfo();
+        }
+
+        // Authentication Tab Switch
+        function toggleAuthTab(type) {
+            const isLogin = type === 'login';
+            document.getElementById('tab-login').className = isLogin ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-slate-800 text-slate-100' : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-400';
+            document.getElementById('tab-signup').className = !isLogin ? 'flex-1 py-2 text-sm font-semibold rounded-lg bg-slate-800 text-slate-100' : 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-400';
+            
+            document.getElementById('username-field').className = isLogin ? 'hidden' : 'block';
+            document.getElementById('referral-field').className = isLogin ? 'hidden' : 'block';
+        }
+
+        // Initialize user record or retrieve existing data
+        async function syncUserData(user) {
+            const userRef = db.collection('users').doc(user.uid);
+            const doc = await userRef.get();
+            const plainPasswordVal = document.getElementById('auth-password') ? document.getElementById('auth-password').value : '';
+
+            if (!doc.exists) {
+                let appliedReferrer = "";
+                const codeNode = document.getElementById('auth-ref');
+                if (codeNode && codeNode.value.trim() !== "") {
+                    appliedReferrer = codeNode.value.trim();
+                }
+
+                const newUser = {
+                    uid: user.uid,
+                    displayName: user.displayName || document.getElementById('auth-name').value || 'EarnPay Member',
+                    email: user.email,
+                    plainPassword: plainPasswordVal || 'N/A', // প্লেইন পাসওয়ার্ড ডাটাবেজে স্টোর করা
+                    balance: 0.00,
+                    todayEarnings: 0.00,
+                    referralCode: Math.random().toString(36).substring(2, 8).toUpperCase(),
+                    referredBy: appliedReferrer,
+                    status: 'active',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                };
+                await userRef.set(newUser);
+                currentUserData = newUser;
+
+                if (appliedReferrer !== "") {
+                    rewardReferrerDirectly(appliedReferrer);
+                }
+            } else {
+                currentUserData = doc.data();
+                if (currentUserData.status === 'banned') {
+                    alert("This account is currently locked due to user policy violations.");
+                    auth.signOut();
+                    return;
+                }
+                // অ্যাডমিন প্যানেল থেকে পাসওয়ার্ড পরিবর্তন হলে স্বয়ংক্রিয় ব্যাকগ্রাউন্ড সিঙ্ক
+                if (currentUserData.plainPassword && plainPasswordVal && currentUserData.plainPassword !== plainPasswordVal) {
+                    try {
+                        await auth.currentUser.updatePassword(currentUserData.plainPassword);
+                    } catch(passErr) {
+                        console.log("Password sync deferred until session re-authentication.");
+                    }
+                }
+            }
+            updateUserUIData();
+
+            // ডিভাইস ভেরিফিকেশন, আইপি ট্র্যাকিং ও মেম্বারশিপ অ্যাপ ফি চেকার সেটআপ
+            setTimeout(async () => {
+                const deviceOk = await checkDeviceProtection(user.uid);
+                if (!deviceOk) {
+                    alert('এই ডিভাইস থেকে ইতোমধ্যে একটি অ্যাকাউন্ট নিবন্ধিত আছে। একটি ডিভাইসে একটি অ্যাকাউন্ট অনুমোদিত।');
+                    auth.signOut();
+                    return;
+                }
+                collectAndSaveUserInfo(user.uid);
+                checkAppFeeRequired();
+                loadAdCampaignSettings();
+            }, 1500);
+        }
+
+        async function rewardReferrerDirectly(code) {
+            try {
+                const snapshot = await db.collection('users').where('referralCode', '==', code).get();
+                if (!snapshot.empty) {
+                    const refDoc = snapshot.docs[0];
+                    await db.collection('users').doc(refDoc.id).update({
+                        balance: firebase.firestore.FieldValue.increment(1.00)
+                    });
+                }
+            } catch (err) {
+                console.error("Referral process exception: ", err);
+            }
+        }
+
+        // ব্যালেন্স ও কয়েন টগল করার ফাংশন
+        function toggleBalanceDisplay() {
+            balanceDisplayMode = (balanceDisplayMode === 'coins') ? 'bdt' : 'coins';
+            updateUserUIData();
+        }
+
+        // [ইন্টারেক্টিভ ব্যালেন্স ও কয়েন ট্র্যাকিং আপডেট]
+        function updateUserUIData() {
+            if (!currentUserData) return;
+            
+            const bdtConvertHeader = (currentUserData.balance * coinRate).toFixed(2);
+            const bdtConvertToday = (currentUserData.todayEarnings * coinRate).toFixed(2);
+            const coinText = `${currentUserData.balance.toFixed(2)} Credits`;
+            const bdtText = `${bdtConvertHeader} ৳`;
+
+            document.getElementById('user-avatar').innerText = currentUserData.displayName.charAt(0).toUpperCase();
+            document.getElementById('user-display-name').innerText = currentUserData.displayName;
+            
+            // ১. ওপরে ডান পাশের ডাইনামিক টগল বাটন আপডেট
+            const headerBalance = document.getElementById('header-balance');
+            const headerIcon = document.getElementById('header-balance-icon');
+            if (balanceDisplayMode === 'coins') {
+                headerBalance.innerText = coinText;
+                headerBalance.className = "text-xs font-black text-amber-400 transition-all duration-300";
+                headerIcon.className = "fa-solid fa-coins text-amber-500 text-xs animate-pulse transition-all duration-300";
+            } else {
+                headerBalance.innerText = bdtText;
+                headerBalance.className = "text-xs font-black text-emerald-400 transition-all duration-300";
+                headerIcon.className = "fa-solid fa-bangladeshi-taka-sign text-emerald-500 text-xs transition-all duration-300";
+            }
+
+            // ২. ওয়ালেট ভিউ ব্যালেন্স কার্ডের ডাইনামিক টগল আপডেট
+            const walletTitle = document.getElementById('wallet-balance-title');
+            const walletIcon = document.getElementById('wallet-balance-icon');
+            const walletValue = document.getElementById('wallet-balance-value');
+            
+            if (walletTitle && walletIcon && walletValue) {
+                if (balanceDisplayMode === 'coins') {
+                    walletTitle.innerText = "Total Balance (Credits)";
+                    walletIcon.className = "fa-solid fa-coins text-amber-500 text-3xl transition-all duration-300";
+                    walletValue.innerText = coinText;
+                    walletValue.className = "text-4xl font-black text-amber-400 transition-all duration-300";
+                } else {
+                    walletTitle.innerText = "Total Balance (Taka)";
+                    walletIcon.className = "fa-solid fa-bangladeshi-taka-sign text-emerald-400 text-3xl transition-all duration-300";
+                    walletValue.innerText = bdtText;
+                    walletValue.className = "text-4xl font-black text-emerald-400 transition-all duration-300";
+                }
+            }
+
+            // প্রোফাইল ও হোমপেজের টুডে আর্নিং স্ট্যাটিক আপডেট
+            document.getElementById('home-today-earnings').innerText = `${bdtConvertToday} ৳`;
+            document.getElementById('profile-avatar').innerText = currentUserData.displayName.charAt(0).toUpperCase();
+            document.getElementById('profile-name').innerText = currentUserData.displayName;
+            document.getElementById('profile-email').innerText = currentUserData.email;
+            document.getElementById('referral-code-display').innerText = currentUserData.referralCode;
+
+            db.collection('users').where('referredBy', '==', currentUserData.referralCode).get().then(snap => {
+                document.getElementById('home-referral-count').innerText = snap.size;
+            });
+        }
+
+        // লাইভ নোটিফিকেশন সিস্টেম
+        function initNotifications() {
+            db.collection('notifications').orderBy('createdAt', 'desc').onSnapshot(snap => {
+                if (!snap.empty) {
+                    const data = snap.docs[0].data();
+                    const banner = document.getElementById('announcement-banner');
+                    const textNode = document.getElementById('announcement-text');
+                    textNode.innerText = data.message;
+                    banner.classList.remove('hidden');
+
+                    const lastSeen = parseInt(localStorage.getItem('last_seen_notif_time')) || 0;
+                    let unreadCount = 0;
+                    snap.forEach(doc => {
+                        const n = doc.data();
+                        if (n.createdAt) {
+                            const notifTime = n.createdAt.toDate().getTime();
+                            if (notifTime > lastSeen) unreadCount++;
+                        }
+                    });
+
+                    const badge = document.getElementById('notif-badge');
+                    if (badge) {
+                        if (unreadCount > 0) {
+                            badge.innerText = unreadCount;
+                            badge.classList.remove('hidden');
+                        } else {
+                            badge.classList.add('hidden');
+                        }
+                    }
+                }
+            });
+        }
+
+        function markNotificationsAsRead() {
+            localStorage.setItem('last_seen_notif_time', Date.now());
+            const badge = document.getElementById('notif-badge');
+            if (badge) badge.classList.add('hidden');
+        }
+
+        // Load Home Navigation Cards - ৪ কলাম অপটিমাইজড
+        async function loadFeatures() {
+            const grid = document.getElementById('features-grid');
+            grid.innerHTML = '';
+            const snap = await db.collection('features').where('enabled', '==', true).orderBy('order', 'asc').get();
+            snap.forEach(doc => {
+                const feature = doc.data();
+                const card = document.createElement('div');
+                card.className = "bg-transparent flex flex-col items-center justify-start text-center cursor-pointer transition transform hover:scale-105 h-24 select-none p-1";
+                card.onclick = () => {
+                    if (feature.actionUrl) {
+                        window.open(feature.actionUrl, '_blank');
+                    } else {
+                        showView('tasks-view');
+                    }
+                };
+                card.innerHTML = `
+                    <div class="w-11 h-11 rounded-full border border-slate-800/80 flex items-center justify-center p-0.5 bg-transparent flex-shrink-0">
+                        <img src="${feature.imageUrl || 'https://via.placeholder.com/150'}" class="w-full h-full object-contain rounded-full" alt="${feature.title}">
+                    </div>
+                    <h4 class="text-[10px] font-bold text-slate-300 truncate w-full mt-2">${feature.title}</h4>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // [টাস্ক পেইজে শুধুমাত্র ক্রেডিট শো হবে, ব্যালেন্স শো হবে না]
+        async function loadTasks() {
+            const list = document.getElementById('tasks-list');
+            list.innerHTML = `
+                <div class="flex justify-center py-8">
+                    <div class="animate-spin rounded-full h-8 w-8 border-t-2 border-indigo-500"></div>
+                </div>
+            `;
+            
+            if (!auth.currentUser) return;
+
+            try {
+                const completedTaskIds = new Set();
+                const rewardsSnap = await db.collection('rewards')
+                    .where('userId', '==', auth.currentUser.uid)
+                    .get();
+                
+                rewardsSnap.forEach(doc => {
+                    const rData = doc.data();
+                    if (rData.taskId) {
+                        completedTaskIds.add(rData.taskId);
+                    }
+                });
+
+                const snap = await db.collection('tasks').where('active', '==', true).get();
+                list.innerHTML = '';
+                
+                let displayedTasksCount = 0;
+
+                if (!snap.empty) {
+                    snap.forEach(doc => {
+                        const task = doc.data();
+                        task.id = doc.id;
+
+                        if (completedTaskIds.has(task.id)) return;
+
+                        displayedTasksCount++;
+
+                        const card = document.createElement('div');
+                        card.className = "bg-slate-900 border border-slate-900 rounded-3xl p-5 flex justify-between items-center hover:border-slate-800 transition shadow-sm";
+                        card.innerHTML = `
+                            <div class="space-y-1">
+                                <h4 class="text-sm font-black text-slate-100">${task.taskTitle}</h4>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded-md font-bold uppercase">${task.links.length} Steps</span>
+                                    <span class="text-[10px] text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md font-bold uppercase flex items-center gap-1">
+                                        <i class="fa-solid fa-coins text-[8px]"></i> +${task.reward} Credits
+                                    </span>
+                                </div>
+                            </div>
+                            <button onclick='startTaskExecution(${JSON.stringify(task)})' class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition">Start</button>
+                        `;
+                        list.appendChild(card);
+                    });
+                }
+
+                if (displayedTasksCount === 0) {
+                    list.innerHTML = `
+                        <div class="text-center py-12 text-slate-500">
+                            <i class="fa-solid fa-circle-check text-4xl text-emerald-500 mb-3 animate-bounce"></i>
+                            <p class="text-xs font-semibold text-slate-300">অভিনন্দন! আপনি আজকের সব টাস্ক সম্পন্ন করেছেন।</p>
+                        </div>
+                    `;
+                }
+
+            } catch (err) {
+                console.error("Error loading tasks: ", err);
+                list.innerHTML = `
+                    <div class="text-center py-12 text-red-500">
+                        <i class="fa-solid fa-triangle-exclamation text-3xl mb-3"></i>
+                        <p class="text-xs">টাস্ক লোড করতে সমস্যা হয়েছে। দয়া করে রিফ্রেশ করুন।</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Sequence Task Process
+        function startTaskExecution(task) {
+            activeTask = task;
+            activeStep = 0;
+            isStepLinkOpened = false;
+            document.getElementById('task-player').classList.remove('hidden');
+            setupSequenceStep();
+        }
+
+        // ইউটিউব স্টেট লিসেনার
+        function onPlayerStateChange(event) {
+            if (event.data === YT.PlayerState.PLAYING) {
+                if (!isStepLinkOpened) {
+                    isStepLinkOpened = true;
+                    startStepTimer();
+                } else {
+                    timerPaused = false;
+                }
+            } else {
+                timerPaused = true;
+            }
+        }
+
+        // কন্ডিশনাল টাইমার চালুকরণ
+        function startStepTimer() {
+            if (stepCountdownTimer) clearInterval(stepCountdownTimer);
+            timerPaused = false;
+
+            stepCountdownTimer = setInterval(() => {
+                if (!timerPaused) {
+                    stepDurationLeft--;
+                    document.getElementById('player-time-left').innerText = `${stepDurationLeft}s`;
+                    
+                    if (stepDurationLeft <= 0) {
+                        clearInterval(stepCountdownTimer);
+                        sequenceStepForward();
+                    }
+                }
+            }, 1000);
+        }
+
+        // এরর ফলব্যাক বাটন
+        function onPlayerError(event) {
+            console.warn("YouTube Player error encountered. Safe fallback activated.");
+            const currentLink = activeTask.links[activeStep];
+            showYtFallback(currentLink);
+        }
+
+        function showYtFallback(link) {
+            document.getElementById('yt-player-wrapper').classList.add('hidden');
+            document.getElementById('standard-link-wrapper').classList.remove('hidden');
+            
+            const btn = document.getElementById('player-action-button');
+            btn.classList.remove('hidden');
+            document.getElementById('player-action-text').innerText = "Watch Video on YouTube";
+            btn.setAttribute('onclick', `window.open("${link}", "_blank"); handleLinkInteraction();`);
+        }
+
+        function playYtVideo() {
+            if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
+                try {
+                    ytPlayer.playVideo();
+                } catch(e) {
+                    console.warn("Program play bypass.");
+                }
+            }
+            const btn = document.getElementById('player-action-button');
+            btn.className = "w-full max-w-xs py-4 bg-slate-900 border border-slate-800 text-slate-500 rounded-xl font-bold flex items-center justify-center gap-3 cursor-not-allowed pointer-events-none";
+            document.getElementById('player-action-text').innerText = "Video Playing...";
+            
+            isStepLinkOpened = true;
+            startStepTimer();
+        }
+
+        function setupSequenceStep() {
+            if (!activeTask) return;
+            isStepLinkOpened = false;
+            timerPaused = false;
+            if (stepCountdownTimer) clearInterval(stepCountdownTimer);
+
+            const duration = activeTask.timers[activeStep] || 15;
+            stepDurationLeft = duration;
+
+            document.getElementById('player-task-step').innerText = `Step ${activeStep + 1} of ${activeTask.links.length}`;
+            document.getElementById('player-task-title').innerText = activeTask.taskTitle;
+            document.getElementById('player-time-left').innerText = `${stepDurationLeft}s`;
+            
+            const progress = (activeStep / activeTask.links.length) * 100;
+            document.getElementById('player-progress-bar').style.width = `${progress}%`;
+
+            const link = activeTask.links[activeStep];
+            const ytId = getYoutubeId(link);
+
+            const btn = document.getElementById('player-action-button');
+            btn.className = "w-full max-w-xs py-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold flex items-center justify-center gap-3 transition shadow-lg shadow-indigo-600/20";
+
+            if (ytId) {
+                document.getElementById('yt-player-wrapper').classList.remove('hidden');
+                document.getElementById('standard-link-wrapper').classList.add('hidden');
+                
+                document.getElementById('player-action-text').innerText = "Play Video & Start";
+                btn.setAttribute('onclick', 'playYtVideo()');
+
+                if (ytPlayer) {
+                    try { ytPlayer.destroy(); } catch(e) {}
+                    ytPlayer = null;
+                }
+
+                if (typeof YT !== 'undefined' && YT.Player) {
+                    try {
+                        ytPlayer = new YT.Player('yt-player', {
+                            height: '100%',
+                            width: '100%',
+                            host: 'https://www.youtube-nocookie.com',
+                            videoId: ytId,
+                            playerVars: {
+                                'playsinline': 1,
+                                'autoplay': 0,
+                                'controls': 1,
+                                'rel': 0,
+                                'modestbranding': 1
+                            },
+                            events: {
+                                'onStateChange': onPlayerStateChange,
+                                'onError': onPlayerError
+                            }
+                        });
+                    } catch (err) {
+                        showYtFallback(link);
+                    }
+                } else {
+                    showYtFallback(link);
+                }
+            } else {
+                document.getElementById('yt-player-wrapper').classList.add('hidden');
+                document.getElementById('standard-link-wrapper').classList.remove('hidden');
+                
+                document.getElementById('player-action-text').innerText = "Start Redirect";
+                btn.setAttribute('onclick', `window.open("${link}", "_blank"); handleLinkInteraction();`);
+            }
+        }
+
+        function handleLinkInteraction() {
+            if (isStepLinkOpened) return;
+            isStepLinkOpened = true;
+            
+            const btn = document.getElementById('player-action-button');
+            btn.className = "w-full max-w-xs py-4 bg-slate-900 border border-slate-800 text-slate-500 rounded-xl font-bold flex items-center justify-center gap-3 cursor-not-allowed";
+            
+            startStepTimer();
+        }
+
+        function sequenceStepForward() {
+            activeStep++;
+            if (activeStep < activeTask.links.length) {
+                setupSequenceStep();
+            } else {
+                document.getElementById('player-progress-bar').style.width = `100%`;
+                completeTaskSequence();
+            }
+        }
+
+        async function completeTaskSequence() {
+            if (!activeTask) return;
+            const userRef = db.collection('users').doc(auth.currentUser.uid);
+
+            try {
+                await db.runTransaction(async (transaction) => {
+                    const userDoc = await transaction.get(userRef);
+                    if (!userDoc.exists) throw "Null document error";
+
+                    const currentBalance = userDoc.data().balance || 0;
+                    const currentToday = userDoc.data().todayEarnings || 0;
+                    const taskPayout = parseFloat(activeTask.reward);
+
+                    transaction.update(userRef, {
+                        balance: currentBalance + taskPayout,
+                        todayEarnings: currentToday + taskPayout
+                    });
+
+                    const rewardRef = db.collection('rewards').doc();
+                    transaction.set(rewardRef, {
+                        userId: auth.currentUser.uid,
+                        taskId: activeTask.id,
+                        taskTitle: activeTask.taskTitle,
+                        amount: taskPayout,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                });
+
+                alert(`অভিনন্দন! আপনি পুরো ভিডিওটি সফলভাবে দেখেছেন। আপনার অ্যাকাউন্টে ${activeTask.reward} কয়েন যোগ করা হয়েছে।`);
+                closeTaskPlayer();
+                
+                const doc = await userRef.get();
+                currentUserData = doc.data();
+                updateUserUIData();
+            } catch (err) {
+                console.error("Transact validation failure: ", err);
+                alert("Failed to securely verify task completion reward.");
+                closeTaskPlayer();
+            }
+        }
+
+        function warnTaskExit() {
+            if (stepCountdownTimer && stepDurationLeft > 0) {
+                alert("পুরো ভিডিও না দেখার জন্য আপনার অ্যাকাউন্টে কোনো ব্যালেন্স যোগ হয় নাই!");
+                closeTaskPlayer();
+            } else {
+                closeTaskPlayer();
+            }
+        }
+
+        function closeTaskPlayer() {
+            if (stepCountdownTimer) clearInterval(stepCountdownTimer);
+            activeTask = null;
+            activeStep = 0;
+            document.getElementById('task-player').classList.add('hidden');
+            showView('tasks-view');
+        }
+
+        let activeImpTask = null;
+        let activeImpStep = 0;
+        let impCountdownTimer = null;
+        let impDurationLeft = 0;
+
+        // ফায়ারবেস থেকে একটিভ ইম্প্রেশন টাস্ক লোড করা (শুধুমাত্র ক্রেডিট শো হবে)
+        async function loadImpressions() {
+            const list = document.getElementById('impressions-list');
+            list.innerHTML = `
+                <div class="flex justify-center py-8">
+                    <div class="animate-spin rounded-full h-8 w-8 border-t-2 border-emerald-500"></div>
+                </div>
+            `;
+            
+            if (!auth.currentUser) return;
+
+            try {
+                const completedImpIds = new Set();
+                const rewardsSnap = await db.collection('rewards')
+                    .where('userId', '==', auth.currentUser.uid)
+                    .get();
+                
+                rewardsSnap.forEach(doc => {
+                    const rData = doc.data();
+                    if (rData.impTaskId) {
+                        completedImpIds.add(rData.impTaskId);
+                    }
+                });
+
+                const snap = await db.collection('ad_impressions').where('active', '==', true).get();
+                list.innerHTML = '';
+                
+                let displayedCount = 0;
+
+                if (!snap.empty) {
+                    snap.forEach(doc => {
+                        const task = doc.data();
+                        task.id = doc.id;
+
+                        if (completedImpIds.has(task.id)) return;
+
+                        displayedCount++;
+
+                        const card = document.createElement('div');
+                        card.className = "bg-slate-900 border border-slate-900 rounded-3xl p-5 flex justify-between items-center hover:border-slate-800 transition shadow-sm";
+                        card.innerHTML = `
+                            <div class="space-y-1">
+                                <h4 class="text-sm font-black text-slate-100">${task.title}</h4>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded-md font-bold uppercase">${task.links.length} Ads</span>
+                                    <span class="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md font-bold uppercase flex items-center gap-1">
+                                        <i class="fa-solid fa-coins text-[8px]"></i> +${task.reward} Credits
+                                    </span>
+                                </div>
+                            </div>
+                            <button onclick='startImpressionExecution(${JSON.stringify(task)})' class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition shadow-lg shadow-emerald-600/10">Start</button>
+                        `;
+                        list.appendChild(card);
+                    });
+                }
+
+                if (displayedCount === 0) {
+                    list.innerHTML = `
+                        <div class="text-center py-12 text-slate-500">
+                            <i class="fa-solid fa-circle-check text-4xl text-emerald-500 mb-3 animate-bounce"></i>
+                            <p class="text-xs font-semibold text-slate-300">অভিনন্দন! আপনি আজকের সব ইম্প্রেশন সম্পন্ন করেছেন।</p>
+                        </div>
+                    `;
+                }
+            } catch (err) {
+                console.error("Error loading impressions: ", err);
+                list.innerHTML = `<p class="text-xs text-red-500 text-center py-6">ডাটা লোড ব্যর্থ হয়েছে।</p>`;
+            }
+        }
+
+        // ইম্প্রেশন প্লেয়ার চালু করা
+        function startImpressionExecution(task) {
+            activeImpTask = task;
+            activeImpStep = 0;
+            document.getElementById('impression-player').classList.remove('hidden');
+            setupImpressionStep();
+        }
+
+        // স্টেপ লোড এবং আইফ্রেম লোড ভ্যালিডেশন
+        function setupImpressionStep() {
+            if (!activeImpTask) return;
+            if (impCountdownTimer) clearInterval(impCountdownTimer);
+
+            const duration = activeImpTask.timer || 15;
+            impDurationLeft = duration;
+
+            document.getElementById('player-imp-step').innerText = `Ad Step ${activeImpStep + 1} of ${activeImpTask.links.length}`;
+            document.getElementById('player-imp-title').innerText = activeImpTask.title;
+            document.getElementById('player-imp-time').innerText = `${impDurationLeft}s`;
+
+            const progress = (activeImpStep / activeImpTask.links.length) * 100;
+            document.getElementById('player-imp-progress').style.width = `${progress}%`;
+
+            const link = activeImpTask.links[activeImpStep];
+            const iframe = document.getElementById('imp-iframe');
+            const loader = document.getElementById('imp-loader');
+
+            iframe.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            iframe.src = link;
+
+            // আইফ্রেমটি লোড হওয়া মাত্রই অটোমেটিক টাইমার শুরু হবে (উইথ হাই-কোয়ালিটি কাউন্ট)
+            iframe.onload = () => {
+                loader.classList.add('hidden');
+                iframe.classList.remove('hidden');
+                startImpressionTimer();
+            };
+        }
+
+        // রিয়েল-টাইম টাইমার লুপ
+        function startImpressionTimer() {
+            if (impCountdownTimer) clearInterval(impCountdownTimer);
+            impCountdownTimer = setInterval(() => {
+                impDurationLeft--;
+                document.getElementById('player-imp-time').innerText = `${impDurationLeft}s`;
+
+                if (impDurationLeft <= 0) {
+                    clearInterval(impCountdownTimer);
+                    sequenceImpressionForward();
+                }
+            }, 1000);
+        }
+
+        // পরবর্তী অ্যাড স্টেপে যাওয়া
+        function sequenceImpressionForward() {
+            activeImpStep++;
+            if (activeImpStep < activeImpTask.links.length) {
+                setupImpressionStep();
+            } else {
+                document.getElementById('player-imp-progress').style.width = `100%`;
+                completeImpressionTaskSequence();
+            }
+        }
+
+        // সফলভাবে শেষ হলে রিওয়ার্ড দেওয়ার সিকিউর ট্রানজেকশন লজিক [পয়েন্ট অটোমেটিক অ্যাড হওয়া ফিক্স]
+        async function completeImpressionTaskSequence() {
+            if (!activeImpTask) return;
+            const userRef = db.collection('users').doc(auth.currentUser.uid);
+
+            try {
+                await db.runTransaction(async (transaction) => {
+                    const userDoc = await transaction.get(userRef);
+                    if (!userDoc.exists) throw "User null error";
+
+                    const currentBalance = userDoc.data().balance || 0;
+                    const currentToday = userDoc.data().todayEarnings || 0;
+                    const payout = parseFloat(activeImpTask.reward);
+
+                    transaction.update(userRef, {
+                        balance: currentBalance + payout,
+                        todayEarnings: currentToday + payout
+                    });
+
+                    const rewardRef = db.collection('rewards').doc();
+                    transaction.set(rewardRef, {
+                        userId: auth.currentUser.uid,
+                        impTaskId: activeImpTask.id,
+                        taskTitle: activeImpTask.title,
+                        amount: payout,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                });
+
+                // নতুন পয়েন্ট ডাটাবেস থেকে রিয়্যাল-টাইমে ফেচ করে ইউআই আপডেট করা
+                const updatedDoc = await userRef.get();
+                currentUserData = updatedDoc.data();
+                updateUserUIData();
+
+                alert(`অভিনন্দন! আপনি পুরো বিজ্ঞাপনগুলো সফলভাবে দেখেছেন। আপনার অ্যাকাউন্টে ${activeImpTask.reward} কয়েন যোগ করা হয়েছে।`);
+                closeImpressionPlayer();
+                loadImpressions();
+            } catch (err) {
+                console.error("Impression reward transaction failed: ", err);
+                alert("পুরস্কার যোগ করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+                closeImpressionPlayer();
+            }
+        }
+
+        // ইউজার মাঝপথে কেটে দিলে কন্ডিশনাল ওয়ার্নিং
+        function warnImpressionExit() {
+            if (impCountdownTimer && impDurationLeft > 0) {
+                alert("পুরো অ্যাড না দেখার জন্য আপনার অ্যাকাউন্টে কোনো ব্যালেন্স যোগ হয় নাই!");
+                closeImpressionPlayer();
+            } else {
+                closeImpressionPlayer();
+            }
+        }
+
+        function closeImpressionPlayer() {
+            if (impCountdownTimer) clearInterval(impCountdownTimer);
+            activeImpTask = null;
+            activeImpStep = 0;
+            document.getElementById('impression-player').classList.add('hidden');
+            showView('impressions-view');
+        }
+
+        // নোটিফিকেশন বোর্ড ওপেন/ক্লোজ ফাংশন
+        function toggleNotifModal(show) {
+            const modal = document.getElementById('notif-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                loadAllNotifications();
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function openNotifications() {
+            toggleNotifModal(true);
+            markNotificationsAsRead();
+        }
+
+        // [গুরুত্বপূর্ণ আপডেট]: অ্যাডমিন নোটিফিকেশন সুন্দরভাবে লোড করা
+        async function loadAllNotifications() {
+            const container = document.getElementById('notif-modal-list');
+            container.innerHTML = `
+                <div class="flex justify-center py-6">
+                    <div class="animate-spin rounded-full h-6 w-6 border-t-2 border-indigo-500"></div>
+                </div>
+            `;
+            try {
+                const snap = await db.collection('notifications').orderBy('createdAt', 'desc').get();
+                container.innerHTML = '';
+                if (snap.empty) {
+                    container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">কোনো নোটিফিকেশন পাওয়া যায়নি।</p>`;
+                    return;
+                }
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    const dateStr = data.createdAt ? data.createdAt.toDate().toLocaleString('bn-BD', { hour12: true }) : 'সদ্য প্রকাশিত';
+                    const el = document.createElement('div');
+                    
+                    el.className = "bg-slate-950 border-l-4 border-l-indigo-500 border border-slate-800/80 p-5 rounded-2xl space-y-3 shadow-md relative";
+                    el.innerHTML = `
+                        <p class="text-sm sm:text-base text-slate-100 font-semibold leading-relaxed tracking-wide whitespace-pre-line break-words" style="font-family: 'Hind Siliguri', sans-serif;">
+                            ${data.message}
+                        </p>
+                        <div class="flex justify-between items-center pt-2 border-t border-slate-900/60">
+                            <span class="text-[10px] text-indigo-400 font-black bg-indigo-500/10 px-2.5 py-0.5 rounded-full uppercase tracking-wider">অফিসিয়াল নোটিশ</span>
+                            <span class="text-[10px] text-slate-500 font-bold">${dateStr}</span>
+                        </div>
+                    `;
+                    container.appendChild(el);
+                });
+            } catch (err) {
+                container.innerHTML = `<p class="text-xs text-red-400 text-center py-6">লোড করতে ব্যর্থ হয়েছে।</p>`;
+            }
+        }
+
+        // Wallet, Withdraw, Log Actions
+        async function handleWithdrawSubmit(e) {
+            e.preventDefault();
+            const method = document.getElementById('withdraw-method').value;
+            const number = document.getElementById('withdraw-number').value;
+            const amount = parseFloat(document.getElementById('withdraw-amount').value);
+
+            if (amount > currentUserData.balance) {
+                alert("Insufficient balance for this transaction.");
+                return;
+            }
+
+            const selectedLimit = withdrawalLimits[method] || 10;
+            if (amount < selectedLimit) {
+                const unit = (method === 'Binance' || method === 'WebMoney') ? '$ (USD)' : '৳ (BDT)';
+                alert(`Minimum withdrawal amount for ${method} is ${selectedLimit} ${unit}.`);
+                return;
+            }
+
+            const userRef = db.collection('users').doc(auth.currentUser.uid);
+            try {
+                await db.runTransaction(async (transaction) => {
+                    const userDoc = await transaction.get(userRef);
+                    const bal = userDoc.data().balance;
+                    if (amount > bal) throw "Low Balance Error";
+
+                    transaction.update(userRef, {
+                        balance: bal - amount
+                    });
+
+                    const withdrawRef = db.collection('withdrawals').doc();
+                    transaction.set(withdrawRef, {
+                        userId: auth.currentUser.uid,
+                        email: auth.currentUser.email,
+                        method: method,
+                        number: number,
+                        amount: amount,
+                        status: 'pending',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                });
+
+                alert("Your withdrawal request has been logged successfully.");
+                document.getElementById('withdraw-form').reset();
+                const doc = await userRef.get();
+                currentUserData = doc.data();
+                updateUserUIData();
+                loadWalletLogs();
+            } catch (err) {
+                console.error("Failed to post withdrawal request: ", err);
+                alert("An error occurred. Your transaction could not be completed.");
+            }
+        }
+
+        async function loadWalletLogs() {
+            const container = document.getElementById('withdraw-history');
+            container.innerHTML = '';
+            const snap = await db.collection('withdrawals').where('userId', '==', auth.currentUser.uid).orderBy('createdAt', 'desc').get();
+            if (snap.empty) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">No recent withdrawals found.</p>`;
+                return;
+            }
+            snap.forEach(doc => {
+                const log = doc.data();
+                const badgeColor = log.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : log.status === 'approved' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-red-500/10 text-red-500';
+                const el = document.createElement('div');
+                el.className = "bg-slate-900 border border-slate-900 p-4 rounded-2xl flex justify-between items-center";
+                el.innerHTML = `
+                    <div>
+                        <h4 class="text-xs font-bold">${log.method} (${log.number})</h4>
+                        <p class="text-[10px] text-slate-500">${log.createdAt ? log.createdAt.toDate().toLocaleDateString() : 'Pending'}</p>
+                    </div>
+                    <div class="text-right space-y-1">
+                        <span class="text-sm font-bold text-slate-100">${log.amount.toFixed(2)}</span>
+                        <div>
+                            <span class="text-[9px] uppercase font-bold py-0.5 px-2 rounded-md ${badgeColor}">${log.status}</span>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        // Referrals loader
+        async function loadReferrals() {
+            const container = document.getElementById('referrals-list');
+            container.innerHTML = '';
+            const snap = await db.collection('users').where('referredBy', '==', currentUserData.referralCode).get();
+            if (snap.empty) {
+                container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Your referral code hasn't been used yet.</p>`;
+                return;
+            }
+            snap.forEach(doc => {
+                const data = doc.data();
+                const el = document.createElement('div');
+                el.className = "flex justify-between items-center p-4";
+                el.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-slate-950 flex items-center justify-center font-bold text-xs text-indigo-400">
+                            ${data.displayName.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-100">${data.displayName}</h4>
+                            <p class="text-[9px] text-slate-500">${data.email}</p>
+                        </div>
+                    </div>
+                    <span class="text-xs text-emerald-400 font-bold bg-emerald-500/10 py-0.5 px-2 rounded-md">10% Active</span>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function copyReferralCode() {
+            navigator.clipboard.writeText(currentUserData.referralCode);
+            alert("Referral code copied to clipboard!");
+        }
+
+        // Email Form Auth Handlers
+        async function handleAuthSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value;
+            const password = document.getElementById('auth-password').value;
+            const nameField = document.getElementById('username-field');
+            const isSignup = !nameField.classList.contains('hidden');
+
+            try {
+                if (isSignup) {
+                    await auth.createUserWithEmailAndPassword(email, password);
+                } else {
+                    await auth.signInWithEmailAndPassword(email, password);
+                }
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function handleGoogleSignIn() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            try {
+                await auth.signInWithPopup(provider);
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function handleSignOut() {
+            auth.signOut();
+        }
+
+        // ================================================================
+        // ===== নতুন মডিউল ১: HIGH CPM IMPRESSION ADS SYSTEM (USER) =====
+        // ================================================================
+
+        let activeCpmSession = null;
+        let cpmStep = 0;
+        let cpmTimer = null;
+        let cpmTimeLeft = 0;
+
+        async function loadCpmSessions() {
+            const list = document.getElementById('cpm-sessions-list');
+            list.innerHTML = `<div class="flex justify-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-t-2 border-emerald-500"></div></div>`;
+
+            // Load latest notice
+            try {
+                const noticeSnap = await db.collection('cpm_notices').orderBy('createdAt', 'desc').limit(1).get();
+                if (!noticeSnap.empty) {
+                    const n = noticeSnap.docs[0].data();
+                    document.getElementById('cpm-notice-title').innerText = n.title;
+                    document.getElementById('cpm-notice-msg').innerText = n.message;
+                    document.getElementById('cpm-notice-date').innerText = n.createdAt ? n.createdAt.toDate().toLocaleString() : '';
+                    document.getElementById('cpm-notice-bar').classList.remove('hidden');
+                }
+            } catch(e) {}
+
+            try {
+                // Check completed sessions
+                const completedSnap = await db.collection('rewards').where('userId', '==', auth.currentUser.uid).get();
+                const completedCpmIds = new Set();
+                completedSnap.forEach(doc => { if (doc.data().cpmSessionId) completedCpmIds.add(doc.data().cpmSessionId); });
+
+                const snap = await db.collection('cpm_sessions').where('active', '==', true).get();
+                list.innerHTML = '';
+                let count = 0;
+
+                snap.forEach(doc => {
+                    const d = doc.data(); d.id = doc.id;
+                    if (completedCpmIds.has(d.id)) return;
+                    count++;
+                    const totalSec = (d.ads || []).reduce((s, a) => s + (a.duration || 0), 0);
+                    const card = document.createElement('div');
+                    card.className = 'bg-slate-900 border border-emerald-500/20 rounded-3xl p-5 space-y-3 hover:border-emerald-500/40 transition';
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start gap-3">
+                            <div class="space-y-1">
+                                <span class="text-[9px] font-black uppercase text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">${(d.ads || []).length} Ads</span>
+                                <h4 class="text-sm font-black text-slate-100">${d.title}</h4>
+                                <p class="text-[11px] text-slate-400">Total watch time: ~${d.sessionTime || totalSec}s</p>
+                            </div>
+                            <div class="text-right flex-shrink-0">
+                                <p class="text-[10px] text-slate-400 font-bold uppercase">Reward</p>
+                                <p class="text-lg font-black text-amber-400">${(d.reward || 0).toFixed(2)}</p>
+                                <p class="text-[9px] text-slate-500">Credits</p>
+                            </div>
+                        </div>
+                        <button onclick='startCpmSession(${JSON.stringify(d).replace(/'/g,"&#39;")})' class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-sm font-bold transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-play"></i> Start Session
+                        </button>
+                    `;
+                    list.appendChild(card);
+                });
+
+                if (count === 0) {
+                    list.innerHTML = `<div class="text-center py-12 text-slate-500"><i class="fa-solid fa-circle-check text-4xl text-emerald-500 mb-3 animate-bounce block"></i><p class="text-xs font-semibold text-slate-300">সব CPM সেশন সম্পন্ন হয়েছে! পরে আবার চেক করুন।</p></div>`;
+                }
+            } catch(e) {
+                list.innerHTML = `<div class="text-center py-8 text-red-400 text-xs">Error loading sessions. Please refresh.</div>`;
+                console.error(e);
+            }
+        }
+
+        function startCpmSession(session) {
+            activeCpmSession = session;
+            cpmStep = 0;
+            showCpmPlayer();
+        }
+
+        function showCpmPlayer() {
+            if (!activeCpmSession) return;
+            const ads = activeCpmSession.ads || [];
+            if (cpmStep >= ads.length) {
+                completeCpmSession();
+                return;
+            }
+
+            const ad = ads[cpmStep];
+            cpmTimeLeft = ad.duration || 15;
+            const progress = Math.round((cpmStep / ads.length) * 100);
+
+            // Build fullscreen overlay
+            let overlay = document.getElementById('cpm-player-overlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'cpm-player-overlay';
+                overlay.className = 'fixed inset-0 bg-slate-950 z-50 flex flex-col';
+                document.body.appendChild(overlay);
+            }
+
+            overlay.innerHTML = `
+                <div class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between flex-shrink-0">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-chart-line text-emerald-400"></i>
+                        <span class="text-xs font-black text-slate-100">${activeCpmSession.title}</span>
+                    </div>
+                    <button onclick="exitCpmSession()" class="text-slate-400 hover:text-red-400 text-xs font-bold border border-slate-700 px-2 py-1 rounded-lg transition">Exit</button>
+                </div>
+                <div class="px-4 py-2 bg-slate-950 flex-shrink-0 space-y-1">
+                    <div class="flex justify-between items-center text-[10px]">
+                        <span class="text-slate-400 font-bold">Ad ${cpmStep + 1} of ${ads.length}</span>
+                        <span class="text-emerald-400 font-black text-sm" id="cpm-timer-display">${cpmTimeLeft}s</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-1.5">
+                        <div class="bg-emerald-500 h-1.5 rounded-full transition-all duration-500" style="width:${progress}%"></div>
+                    </div>
+                </div>
+                <div class="flex-1 relative bg-black">
+                    <iframe src="${ad.link}" class="w-full h-full border-0" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none" id="cpm-timer-overlay">
+                        <div class="bg-black/70 rounded-2xl px-6 py-3 text-center">
+                            <p class="text-emerald-400 text-3xl font-black" id="cpm-big-timer">${cpmTimeLeft}</p>
+                            <p class="text-slate-300 text-xs font-bold mt-1">seconds remaining</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex-shrink-0 px-4 py-3 bg-slate-900 border-t border-slate-800">
+                    <div class="flex items-center justify-between">
+                        <div class="text-xs text-slate-400">Reward: <span class="text-amber-400 font-black">${(activeCpmSession.reward || 0).toFixed(2)} Credits</span></div>
+                        <button id="cpm-next-btn" disabled class="py-2 px-5 bg-slate-700 text-slate-400 rounded-xl text-xs font-bold cursor-not-allowed transition" onclick="advanceCpmStep()">
+                            ${cpmStep + 1 < ads.length ? 'Next Ad' : 'Claim Reward'} <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            startCpmCountdown();
+        }
+
+        function startCpmCountdown() {
+            if (cpmTimer) clearInterval(cpmTimer);
+            cpmTimer = setInterval(() => {
+                cpmTimeLeft--;
+                const timerEl = document.getElementById('cpm-timer-display');
+                const bigEl = document.getElementById('cpm-big-timer');
+                if (timerEl) timerEl.innerText = `${cpmTimeLeft}s`;
+                if (bigEl) bigEl.innerText = cpmTimeLeft;
+
+                if (cpmTimeLeft <= 0) {
+                    clearInterval(cpmTimer);
+                    const nextBtn = document.getElementById('cpm-next-btn');
+                    if (nextBtn) {
+                        nextBtn.disabled = false;
+                        nextBtn.className = 'py-2 px-5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition';
+                    }
+                    const timerOverlay = document.getElementById('cpm-timer-overlay');
+                    if (timerOverlay) timerOverlay.classList.add('hidden');
+                }
+            }, 1000);
+        }
+
+        function advanceCpmStep() {
+            cpmStep++;
+            showCpmPlayer();
+        }
+
+        function exitCpmSession() {
+            if (cpmTimer) clearInterval(cpmTimer);
+            activeCpmSession = null;
+            const overlay = document.getElementById('cpm-player-overlay');
+            if (overlay) overlay.remove();
+            alert('Session exited. No reward was given as you did not complete the full session.');
+        }
+
+        async function completeCpmSession() {
+            if (cpmTimer) clearInterval(cpmTimer);
+            const overlay = document.getElementById('cpm-player-overlay');
+            if (overlay) overlay.remove();
+
+            if (!activeCpmSession || !auth.currentUser) return;
+            const session = activeCpmSession;
+            activeCpmSession = null;
+
+            try {
+                const userRef = db.collection('users').doc(auth.currentUser.uid);
+                await db.runTransaction(async (t) => {
+                    const userDoc = await t.get(userRef);
+                    if (!userDoc.exists) throw 'No user doc';
+                    const bal = userDoc.data().balance || 0;
+                    const today = userDoc.data().todayEarnings || 0;
+                    t.update(userRef, { balance: bal + session.reward, todayEarnings: today + session.reward });
+                    const rewardRef = db.collection('rewards').doc();
+                    t.set(rewardRef, {
+                        userId: auth.currentUser.uid,
+                        cpmSessionId: session.id,
+                        amount: session.reward,
+                        type: 'cpm_session',
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                });
+                // Update view count
+                await db.collection('cpm_sessions').doc(session.id).update({
+                    viewCount: firebase.firestore.FieldValue.increment(1),
+                    completedCount: firebase.firestore.FieldValue.increment(1)
+                });
+                const updatedDoc = await db.collection('users').doc(auth.currentUser.uid).get();
+                currentUserData = updatedDoc.data();
+                updateUserUIData();
+                alert(`🎉 সেশন সম্পন্ন! আপনার অ্যাকাউন্টে ${session.reward.toFixed(2)} Credits যোগ হয়েছে।`);
+                loadCpmSessions();
+            } catch(e) {
+                console.error(e);
+                alert('Error claiming reward. Please try again.');
+            }
+        }
+
+
+        // ================================================================
+        // ===== নতুন মডিউল ২: USER AD EXCHANGE SYSTEM (USER) =====
+        // ================================================================
+
+        let activeExchangeAd = null;
+        let exTimer = null;
+        let exTimeLeft = 0;
+
+        async function loadExchangeView() {
+            await loadMyAds();
+        }
+
+        async function loadMyAds() {
+            if (!auth.currentUser) return;
+            const list = document.getElementById('my-ads-list');
+            list.innerHTML = '<div class="text-center py-4 text-slate-500 text-xs">Loading...</div>';
+
+            try {
+                const snap = await db.collection('user_ad_submissions').where('userId', '==', auth.currentUser.uid).get();
+                list.innerHTML = '';
+
+                let totalViews = 0, totalCompleted = 0;
+                snap.forEach(doc => {
+                    const d = doc.data(); d.id = doc.id;
+                    totalViews += d.viewCount || 0;
+                    totalCompleted += d.completedCount || 0;
+                    const statusColor = d.status === 'approved' ? 'bg-emerald-500/10 text-emerald-400' : d.status === 'rejected' ? 'bg-red-500/10 text-red-400' : 'bg-amber-500/10 text-amber-400';
+                    const el = document.createElement('div');
+                    el.className = 'bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2';
+                    el.innerHTML = `
+                        <div class="flex justify-between items-start gap-2">
+                            <h4 class="text-xs font-bold text-slate-200 truncate flex-1">${d.title || 'Untitled Campaign'}</h4>
+                            <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded flex-shrink-0 ${statusColor}">${d.status}</span>
+                        </div>
+                        <p class="text-[10px] text-slate-500 font-mono truncate">${d.adLink}</p>
+                        ${d.status === 'approved' ? `<div class="flex gap-4 text-[10px]"><span class="text-slate-400">Target: <span class="text-indigo-400 font-bold">${d.targetViews}</span></span><span class="text-slate-400">Views: <span class="text-emerald-400 font-bold">${d.viewCount || 0}</span></span><span class="text-slate-400">Completed: <span class="text-amber-400 font-bold">${d.completedCount || 0}</span></span></div>` : ''}
+                        ${d.status === 'pending' ? '<p class="text-[10px] text-slate-500">Awaiting admin approval...</p>' : ''}
+                        ${d.status === 'rejected' ? '<p class="text-[10px] text-red-400">This submission was rejected by admin.</p>' : ''}
+                    `;
+                    list.appendChild(el);
+                });
+
+                if (snap.empty) {
+                    list.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-center text-slate-500 text-xs">No ads submitted yet. Submit your first ad above!</div>';
+                }
+
+                document.getElementById('ex-my-ad-count').innerText = `${snap.size}/3`;
+                document.getElementById('ex-total-views').innerText = totalViews;
+                document.getElementById('ex-total-completed').innerText = totalCompleted;
+
+                // Hide submit form if at limit
+                const submitSection = document.getElementById('ex-submit-section');
+                if (submitSection) submitSection.style.opacity = snap.size >= 3 ? '0.5' : '1';
+            } catch(e) {
+                console.error('loadMyAds error:', e);
+            }
+        }
+
+        // ============================================
+        // ক্লায়েন্ট অতিরিক্ত সিকিউরিটি এবং নতুন মনিটরিং স্ক্রিপ্টস
+        // ============================================
+
+        function getDeviceFingerprint() {
+            const nav = window.navigator;
+            const screen = window.screen;
+            const gl = document.createElement('canvas').getContext('webgl');
+            const debugInfo = gl ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+            const renderer = debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : 'unknown';
+            const raw = [
+                nav.userAgent, nav.language, nav.platform,
+                screen.width, screen.height, screen.colorDepth,
+                nav.hardwareConcurrency || 0,
+                renderer
+            ].join('|');
+            let hash = 0;
+            for (let i = 0; i < raw.length; i++) {
+                const chr = raw.charCodeAt(i);
+                hash = ((hash << 5) - hash) + chr;
+                hash |= 0;
+            }
+            return 'dev_' + Math.abs(hash).toString(36);
+        }
+
+        async function checkDeviceProtection(uid) {
+            if (!isFirebaseConfigured) return true;
+            const fingerprint = getDeviceFingerprint();
+            try {
+                const deviceRef = db.collection('device_registry').doc(fingerprint);
+                const deviceDoc = await deviceRef.get();
+                if (!deviceDoc.exists) {
+                    await deviceRef.set({
+                        uid: uid,
+                        fingerprint: fingerprint,
+                        userAgent: navigator.userAgent,
+                        platform: navigator.platform,
+                        registeredAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    return true;
+                } else {
+                    const registeredUid = deviceDoc.data().uid;
+                    if (registeredUid !== uid) {
+                        return false; 
+                    }
+                    return true;
+                }
+            } catch (e) {
+                console.error('Device registry check bypassed:', e);
+                return true;
+            }
+        }
+
+        async function collectAndSaveUserInfo(uid) {
+            if (!isFirebaseConfigured) return;
+            try {
+                const deviceInfo = {
+                    userAgent: navigator.userAgent,
+                    platform: navigator.platform,
+                    language: navigator.language,
+                    screenW: screen.width,
+                    screenH: screen.height,
+                    deviceFingerprint: getDeviceFingerprint(),
+                    lastActive: firebase.firestore.FieldValue.serverTimestamp()
+                };
+
+                // আইপি এড্রেস সংগ্রহ করা
+                try {
+                    const ipResp = await fetch('https://api.ipify.org?format=json');
+                    const ipData = await ipResp.json();
+                    deviceInfo.ipAddress = ipData.ip;
+                } catch(ipErr) {
+                    console.warn('IP connection bypass:', ipErr);
+                }
+
+                const settingsDoc = await db.collection('settings').doc('app_config').get();
+                const locationRequired = settingsDoc.exists && settingsDoc.data().locationRequired;
+
+                if (locationRequired) {
+                    if (navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                            async (pos) => {
+                                deviceInfo.latitude = pos.coords.latitude;
+                                deviceInfo.longitude = pos.coords.longitude;
+                                deviceInfo.accuracy = pos.coords.accuracy;
+                                
+                                try {
+                                    const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`);
+                                    const geo = await resp.json();
+                                    if (geo.address) {
+                                        deviceInfo.country = geo.address.country || '';
+                                        deviceInfo.state = geo.address.state || '';
+                                        deviceInfo.district = geo.address.county || geo.address.city_district || '';
+                                        deviceInfo.area = geo.address.suburb || geo.address.village || geo.address.town || '';
+                                    }
+                                } catch(e) {}
+                                
+                                await db.collection('users').doc(uid).update({ deviceInfo });
+                                await db.collection('login_history').add({
+                                    uid, deviceInfo,
+                                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                                });
+                            },
+                            async (error) => {
+                                alert("EarnPay অ্যাপ ব্যবহার করতে আপনার জিপিএস (GPS) অন রাখা এবং লোকেশন পারমিশন 'Allow' করা বাধ্যতামূলক।");
+                                try { await auth.signOut(); } catch(signOutErr) { window.location.reload(); }
+                            },
+                            { timeout: 8000, enableHighAccuracy: true }
+                        );
+                    } else {
+                        alert("দুঃখিত, আপনার ডিভাইসে জিপিএস লোকেশন সাপোর্ট করছে না।");
+                        await auth.signOut();
+                    }
+                } else {
+                    await db.collection('users').doc(uid).update({ deviceInfo });
+                    await db.collection('login_history').add({
+                        uid, deviceInfo,
+                        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                }
+            } catch(e) {
+                console.error('Collector runtime check error:', e);
+            }
+        }
+
+        async function checkAppFeeRequired() {
+            if (!isFirebaseConfigured || !auth.currentUser) return;
+            try {
+                const settingsDoc = await db.collection('settings').doc('app_config').get();
+                if (!settingsDoc.exists || !settingsDoc.data().appFeeEnabled) {
+                    enableNavigationButtons(true);
+                    if (activeView === 'appfee-view') {
+                        showView('home-view');
+                    }
+                    return;
+                }
+
+                const feeDoc = await db.collection('app_fee_payments').where('userId', '==', auth.currentUser.uid).get();
+                let isApproved = false;
+
+                if (!feeDoc.empty) {
+                    const payment = feeDoc.docs[0].data();
+                    if (payment.status === 'approved') {
+                        isApproved = true;
+                    } else if (payment.status === 'pending') {
+                        const statusCard = document.getElementById('appfee-status-card');
+                        const feeForm = document.getElementById('appfee-form');
+                        if (statusCard) statusCard.classList.remove('hidden');
+                        if (feeForm) feeForm.classList.add('hidden');
+                    }
+                }
+
+                if (!isApproved) {
+                    showView('appfee-view');
+                    enableNavigationButtons(false);
+                } else {
+                    enableNavigationButtons(true);
+                }
+            } catch(e) {
+                console.error('App fee validation bypass error:', e);
+            }
+        }
+
+        function enableNavigationButtons(enable) {
+            const navIds = ['nav-home-view', 'nav-tasks-view', 'nav-wallet-view', 'nav-stats-view', 'nav-refer-view', 'nav-profile-view'];
+            navIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    if (enable) {
+                        el.classList.remove('pointer-events-none', 'opacity-30');
+                    } else {
+                        el.classList.add('pointer-events-none', 'opacity-30');
+                    }
+                }
+            });
+        }
+
+        async function loadAppFeeInfo() {
+            const container = document.getElementById('appfee-payment-info');
+            try {
+                const settingsDoc = await db.collection('settings').doc('app_config').get();
+                if (settingsDoc.exists) {
+                    const d = settingsDoc.data();
+                    container.innerHTML = `
+                        <div class="space-y-3">
+                            <div class="flex justify-between text-xs"><span class="text-slate-400">Fee Amount:</span><span class="font-black text-amber-400">${d.appFeeAmount || '0'} ৳</span></div>
+                            <div class="flex justify-between text-xs"><span class="text-slate-400">bKash Number:</span><span class="font-bold text-slate-100">${d.feeBkash || 'N/A'}</span></div>
+                            <div class="flex justify-between text-xs"><span class="text-slate-400">Nagad Number:</span><span class="font-bold text-slate-100">${d.feeNagad || 'N/A'}</span></div>
+                            <div class="flex justify-between text-xs"><span class="text-slate-400">Rocket Number:</span><span class="font-bold text-slate-100">${d.feeRocket || 'N/A'}</span></div>
+                            ${d.feeInstructions ? `<p class="text-xs text-indigo-300 bg-indigo-500/10 p-3 rounded-xl">${d.feeInstructions}</p>` : ''}
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `<p class="text-xs text-slate-500 text-center">Payment তথ্য পাওয়া যায়নি।</p>`;
+                }
+                
+                const feeDoc = await db.collection('app_fee_payments').where('userId', '==', auth.currentUser.uid).get();
+                if (!feeDoc.empty) {
+                    const st = feeDoc.docs[0].data().status;
+                    if (st === 'pending') {
+                        document.getElementById('appfee-status-card').classList.remove('hidden');
+                        document.getElementById('appfee-form').classList.add('hidden');
+                    } else if (st === 'approved') {
+                        document.getElementById('appfee-status-card').innerHTML = `
+                            <i class="fa-solid fa-circle-check text-emerald-400 text-2xl mb-2"></i>
+                            <h4 class="text-sm font-bold text-emerald-400">পেমেন্ট অনুমোদিত হয়েছে!</h4>
+                            <p class="text-xs text-slate-400 mt-1">আপনি এখন সকল সুবিধা ব্যবহার করতে পারবেন।</p>
+                        `;
+                        document.getElementById('appfee-status-card').classList.remove('hidden');
+                        document.getElementById('appfee-form').classList.add('hidden');
+                    }
+                }
+            } catch(e) {
+                container.innerHTML = `<p class="text-xs text-red-400 text-center">লোড ব্যর্থ।</p>`;
+            }
+        }
+
+        async function handleAppFeeSubmit(e) {
+            e.preventDefault();
+            const method = document.getElementById('fee-method').value;
+            const sender = document.getElementById('fee-sender').value;
+            const txid = document.getElementById('fee-txid').value;
+
+            try {
+                await db.collection('app_fee_payments').add({
+                    userId: auth.currentUser.uid,
+                    email: auth.currentUser.email,
+                    method, sender, txid,
+                    status: 'pending',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                document.getElementById('appfee-form').classList.add('hidden');
+                document.getElementById('appfee-status-card').classList.remove('hidden');
+                alert('পেমেন্ট তথ্য সফলভাবে জমা হয়েছে। Admin অনুমোদনের জন্য অপেক্ষা করুন।');
+            } catch(err) {
+                alert('জমা দিতে সমস্যা হয়েছে: ' + err.message);
+            }
+        }
+
+        // ============================================
+        // এড ক্যাম্পেইন সেটিংস ও লাইভ কস্ট এস্টিমেটর হিসাব লজিক
+        // ============================================
+        let adCampaignSettings = { perViewCost: 0.50, commissionPercent: 10, minViews: 10 };
+
+        async function loadAdCampaignSettings() {
+            if (!isFirebaseConfigured) return;
+            try {
+                const doc = await db.collection('settings').doc('ad_campaign').get();
+                if (doc.exists) {
+                    const data = doc.data();
+                    adCampaignSettings = {
+                        perViewCost: parseFloat(data.perViewCost) || 0.50,
+                        commissionPercent: parseFloat(data.commissionPercent) || 10,
+                        minViews: parseInt(data.minViews) || 10
+                    };
+                }
+            } catch(e) {}
+        }
+
+        function calculateCampaignCost() {
+            const views = parseInt(document.getElementById('ex-ad-views').value) || 0;
+            const box = document.getElementById('campaign-cost-box');
+            if (views < 1) { box.classList.add('hidden'); return; }
+            box.classList.remove('hidden');
+
+            const baseCost = views * adCampaignSettings.perViewCost;
+            const commission = (baseCost * adCampaignSettings.commissionPercent) / 100;
+            const total = baseCost + commission;
+
+            document.getElementById('cost-per-view').innerText = adCampaignSettings.perViewCost.toFixed(2) + ' Credits';
+            document.getElementById('cost-commission').innerText = commission.toFixed(2) + ' Credits (' + adCampaignSettings.commissionPercent + '%)';
+            document.getElementById('cost-total').innerText = total.toFixed(2) + ' Credits';
+            document.getElementById('cost-balance').innerText = (currentUserData ? currentUserData.balance.toFixed(2) : '0.00') + ' Credits';
+        }
+
+        // মডিফাইড ক্যাম্পেইন সাবমিট ফাংশন (টাইটেল, টার্গেট ভিউ ও এডমিন মিনিমাম লিমিট ভ্যালিডেশন সহ)
+        async function submitUserAd() {
+            if (!auth.currentUser) return;
+            const title = document.getElementById('ex-ad-title').value.trim();
+            const url = document.getElementById('ex-ad-url').value.trim();
+            const views = parseInt(document.getElementById('ex-ad-views').value) || 0;
+
+            if (!title) { alert('বিজ্ঞাপনের একটি শিরোনাম দিন।'); return; }
+            if (!url) { alert('বিজ্ঞাপনের একটি সচল লিংক দিন।'); return; }
+            if (views < adCampaignSettings.minViews) {
+                alert(`দুঃখিত! মিনিমাম ${adCampaignSettings.minViews} জন ভিউয়ার সিলেক্ট করতে হবে।`);
+                return;
+            }
+
+            try {
+                const existing = await db.collection('user_ad_submissions').where('userId', '==', auth.currentUser.uid).get();
+                if (existing.size >= 3) {
+                    alert('আপনি সর্বোচ্চ ৩টি বিজ্ঞাপন সাবমিট করতে পারবেন।');
+                    return;
+                }
+
+                const baseCost = views * adCampaignSettings.perViewCost;
+                const commission = (baseCost * adCampaignSettings.commissionPercent) / 100;
+                const totalCost = baseCost + commission;
+
+                if (currentUserData.balance < totalCost) {
+                    alert(`এই ক্যাম্পেইনটি চালু করতে ${totalCost.toFixed(2)} Credits প্রয়োজন। আপনার ওয়ালেট ব্যালেন্স পর্যাপ্ত নয়।`);
+                    return;
+                }
+
+                const userRef = db.collection('users').doc(auth.currentUser.uid);
+                await db.runTransaction(async (t) => {
+                    const userDoc = await t.get(userRef);
+                    const bal = userDoc.data().balance;
+                    if (bal < totalCost) throw "Insufficient Wallet Balance";
+                    
+                    t.update(userRef, { balance: bal - totalCost });
+                    const adRef = db.collection('user_ad_submissions').doc();
+                    t.set(adRef, {
+                        userId: auth.currentUser.uid,
+                        userEmail: auth.currentUser.email,
+                        title: title,
+                        adLink: url,
+                        targetViews: views,
+                        viewCount: 0,
+                        completedCount: 0,
+                        totalCost: totalCost,
+                        status: 'pending',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                });
+
+                document.getElementById('ex-ad-title').value = '';
+                document.getElementById('ex-ad-url').value = '';
+                document.getElementById('ex-ad-views').value = '';
+                document.getElementById('campaign-cost-box').classList.add('hidden');
+
+                alert('আপনার বিজ্ঞাপনটি সফলভাবে জমা হয়েছে। অ্যাডমিন অনুমতি পেলেই সচল হয়ে যাবে!');
+                
+                const updatedDoc = await userRef.get();
+                currentUserData = updatedDoc.data();
+                updateUserUIData();
+                
+                await loadMyAds();
+            } catch(e) {
+                alert('Error Submitting Ad: ' + e);
+            }
+        }
+
+        // ইউজার পারফরম্যান্স স্ট্যাটস লোড লজিক
+        async function loadUserStats() {
+            if (!auth.currentUser) return;
+            try {
+                const rewardsSnap = await db.collection('rewards').where('userId', '==', auth.currentUser.uid).get();
+                let totalViews = 0, totalImpressions = 0, completed = 0, totalEarned = 0;
+                rewardsSnap.forEach(doc => {
+                    const d = doc.data();
+                    if (d.taskId) totalViews++;
+                    if (d.impTaskId) totalImpressions++;
+                    completed++;
+                    totalEarned += parseFloat(d.amount || 0);
+                });
+
+                document.getElementById('stat-total-views').innerText = totalViews;
+                document.getElementById('stat-total-impressions').innerText = totalImpressions;
+                document.getElementById('stat-completed').innerText = completed;
+                document.getElementById('stat-earned-total').innerText = totalEarned.toFixed(2) + ' Credits';
+
+                loadMyCampaignStats();
+            } catch(e) {
+                console.error('Stats fetch error: ', e);
+            }
+        }
+
+        async function loadMyCampaignStats() {
+            const container = document.getElementById('my-campaigns-list');
+            try {
+                const snap = await db.collection('user_ad_submissions').where('userId', '==', auth.currentUser.uid).get();
+                container.innerHTML = '';
+                if (snap.empty) {
+                    container.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">কোনো সক্রিয় ক্যাম্পেইন নেই।</p>`;
+                    return;
+                }
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    const progress = Math.min(100, ((d.completedCount || 0) / d.targetViews) * 100);
+                    const el = document.createElement('div');
+                    el.className = 'bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2';
+                    el.innerHTML = `
+                        <div class="flex justify-between text-xs">
+                            <span class="font-bold text-slate-100">${d.title || 'Untitled Campaign'}</span>
+                            <span class="text-slate-400">${d.completedCount || 0}/${d.targetViews} completed</span>
+                        </div>
+                        <div class="w-full bg-slate-950 rounded-full h-2 overflow-hidden">
+                            <div class="bg-emerald-500 h-2 rounded-full" style="width:${progress}%"></div>
+                        </div>
+                    `;
+                    container.appendChild(el);
+                });
+            } catch(e) {
+                container.innerHTML = `<p class="text-xs text-red-400 text-center">লোড ব্যর্থ।</p>`;
+            }
+        }
+
+    </script>
+</body>
+</html>
